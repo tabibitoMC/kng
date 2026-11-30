@@ -202,6 +202,10 @@ int main(void){
           if(w->w!=ow+80||w->h!=oh+40){ printf("%d %d -> %d %d\n",ow,oh,w->w,w->h); puts("FALLO cambiar tamano"); return 1; } }
         closeall(); }
     puts("TEMAS OK");
+    /* cada app en cada estilo (para revisar el diseno) */
+    for(int t=0;t<NTEMAS;t++){ tema_aplicar(t,0); static const int AP[]={A_ABOUT,A_BROWSER,A_TERM,A_NOTES,A_CALC,A_SNAKE,A_MONITOR,A_PROGS};
+        for(int i=0;i<8;i++){ char n[64]; open_new=0; Win *w=open_app(AP[i]); if(!w) continue; w->aopen=0; T+=30; gui_frame(); dirty=1; snprintf(n,sizeof n,"70_app%d_t%d",i,t); shot(n); closeall(); } }
+    tema_aplicar(0,0);
     /* usuario y contrasena */
     tema_aplicar(0,1);
     dock(7); { Win *st=&wins[win_top()]; int ox=st->x+1, oy=st->y+TB;

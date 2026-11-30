@@ -47,7 +47,7 @@ static Win wins[MAXW];
 static void chrome_draw(Win *w,int f); static void chrome_title(Win *w,int f); static void tema_card(int i,int x,int y,int sel);
 static void cuenta_draw(int cx,int oy,int cw); static void cuenta_click(int lx,int y); static int cuenta_key(int c);
 static void tema_aplicar(int t,int guardar); static void dmark_bars(void); static void dmark_dock(void);
-static const char *SET_TT[8]; static void set_sidebar(int cx,int cy,int ch); static void toggle_row(int cx,int y,int cw,const char *l,const char *d,int on); static int toggle_hit(int lx,int y,int cw,int ry); static void cfg_bool(const char *k,int v); static void fm_sidebar(Win *w,int cx,int cy,int ch); static FsNode *fm_place_at(int ly); static void sel_row(int x,int y,int w,int h); static uint32_t sel_txt(void); static int set_item_at(int ly); static void xw_draw(Win *w); static void xw_shadow(Win *w,int f); static void xw_corners(const Win *w,int restore); static void launch_set(const char *nm); static void glass_panel(int x,int y,int w,int h,int r); static void aero_clock(int cx,int cy,int R);
+static const char *SET_TT[8]; static void set_sidebar(int cx,int cy,int ch); static void app_toolbar(int x,int y,int w,int h); static void card(int x,int y,int w,int h,int r); static void field(int x,int y,int w,int h,int foc); static void meter(int x,int y,int w,int h,int pct); static uint32_t term_bg(void); static void icon_at(int i,int x,int y,int s,int a); static void icon_cache_build(void); static void toggle_row(int cx,int y,int cw,const char *l,const char *d,int on); static int toggle_hit(int lx,int y,int cw,int ry); static void cfg_bool(const char *k,int v); static void fm_sidebar(Win *w,int cx,int cy,int ch); static FsNode *fm_place_at(int ly); static void sel_row(int x,int y,int w,int h); static uint32_t sel_txt(void); static int set_item_at(int ly); static void xw_draw(Win *w); static void xw_shadow(Win *w,int f); static void xw_corners(const Win *w,int restore); static void launch_set(const char *nm); static void glass_panel(int x,int y,int w,int h,int r); static void aero_clock(int cx,int cy,int R);
 static char ed_suf[96]; static const char *ed_owner;                   /* extension que se conserva al reescribir un nombre (se muestra y se agrega al final) */
 static void fm_edit_done(char *buf,int *len,int max);
 static int open_new;                                               /* open_app: crear otra ventana aunque ya haya una del mismo tipo */
@@ -320,7 +320,7 @@ static Win *open_app(int type){
     Win *w=&wins[wi]; memset(w,0,sizeof *w); w->used=1; w->type=type;
     int off=(nord%5)*28;
     switch(type){
-    case A_ABOUT:    w->w=440; w->h=320; set_title(w,"Acerca de Virú OS"); break;
+    case A_ABOUT:    w->w=460; w->h=TB+1+420; set_title(w,"Acerca de Virú OS"); break;
     case A_BROWSER:  w->w=720; w->h=500; set_title(w,"Navegador"); break;
     case A_FILES:    w->w=660+FMS; w->h=440; set_title(w,"Archivos"); w->dir=fs_root(); break;
     case A_TERM:     w->w=TW*8+2; w->h=TH*16+TB+1; set_title(w,"Terminal"); w->cwd=fs_root();
@@ -329,7 +329,7 @@ static Win *open_app(int type){
     case A_VIEWER:   w->w=600; w->h=420; set_title(w,"Visor de texto"); break;
     case A_NOTES:    w->w=520; w->h=400; set_title(w,"Notas"); break;
     case A_CALC:     w->w=272; w->h=TB+1+316; set_title(w,"Calculadora"); w->cdec=-1; break;
-    case A_MONITOR:  w->w=420; w->h=TB+1+300; set_title(w,"Monitor del sistema"); break;
+    case A_MONITOR:  w->w=560; w->h=TB+1+360; set_title(w,"Monitor del sistema"); break;
     case A_PROGS:    w->w=600; w->h=k_min(TB+1+560,gh-BARH-100); set_title(w,"Programas de Linux"); break;
     case A_XSCR:     w->xw=xs_w; w->xh=xs_h; w->w=w->xw+2; w->h=w->xh+TB+1; set_title(w,"Pantalla X (programas de Linux)"); w->xlx=w->xly=-1; break;
     case A_XWIN:     w->w=402; w->h=300+TB+1; set_title(w,"Programa de Linux"); break;
@@ -1207,16 +1207,23 @@ static void draw_window(int wi,int focused){
     int cx,cy,cw,ch; crect(w,&cx,&cy,&cw,&ch);
     clip_set(cx,cy,cw,ch);
     switch(w->type){
-    case A_ABOUT:{
-        crown(cx+cw/2-60,cy+24,120,0xe9c46a,ACCENT,255);
-        int tw=12*13; text_big(cx+(cw-tw)/2,cy+130,"Virú OS",C_TXT);
-        { const char *vb="kng-kernel " KNG_VERSION " (" KNG_ARCH ")"; text(cx+(cw-text_w(vb))/2,cy+164,vb,C_DIM); }     /* en dos lineas: en una se salia de la ventana */
-        text(cx+(cw-text_w("Sistema operativo propio"))/2,cy+182,"Sistema operativo propio",C_DIM);
-        text(cx+(cw-text_w("No es Linux ni usa su codigo."))/2,cy+206,"No es Linux ni usa su codigo.",C_TXT);
-        text(cx+(cw-text_w("Autor: Nick Jose Tolentino Rojas"))/2,cy+238,"Autor: Nick Jose Tolentino Rojas",C_DIM);
+    case A_ABOUT:{                                                     /* portada con el logo y una tarjeta de datos */
+        { int hh=190; if(ESTILO==0){ rrect_grad(cx,cy,cw,hh,0,0x2a8be0,0x8fdc9a,255); fill(cx,cy,cw,hh/2,0xffffff,40); circle(cx+cw-60,cy+40,26,0xffffff,40); circle(cx+50,cy+130,14,0xffffff,50); }
+          else if(ESTILO==1) rrect_grad(cx,cy,cw,hh,0,mix(0x1f1f1f,ACCENT,70),0x1f1f1f,255);
+          else rrect_grad(cx,cy,cw,hh,0,0x3a2a5e,0x1e1e1e,255);
+          crown(cx+cw/2-62,cy+20,124,0xe9c46a,ACCENT,255);
+          int tw=text_scaled_w("Virú OS",40); text_scaled(cx+(cw-tw)/2+2,cy+110,"Virú OS",0x000000,40); text_scaled(cx+(cw-tw)/2,cy+108,"Virú OS",0xffffff,40);
+          { const char *sb="Sistema operativo propio, hecho en el Perú"; text(cx+(cw-text_w(sb))/2,cy+156,sb,0xffffff); } }
+        int ky=cy+206; card(cx+20,ky,cw-40,ch-226,12);
+        static const char *K[5]={"Kernel","Arquitectura","Memoria","Estilo","Autor"};
+        for(int i=0;i<5;i++){ char v[64]=""; int ry=ky+14+i*34;
+            if(i==0) cat(v,64,"kng-kernel " KNG_VERSION); else if(i==1) cat(v,64,KNG_ARCH); else if(i==2){ cat_int(v,64,(int)(kram_kb()/1024)); cat(v,64," MB"); }
+            else if(i==3) cat(v,64,TM->nombre); else cat(v,64,"Nick Jose Tolentino Rojas");
+            text(cx+40,ry,K[i],C_DIM); text(cx+cw-40-text_w(v),ry,v,C_TXT);
+            if(i<4) fill(cx+36,ry+24,cw-72,1,TM->claro?0x000000:0xffffff,TM->claro?18:14); }
         break; }
     case A_TERM:{
-        fill(cx,cy,cw,ch,0x0d0e16,255);
+        fill(cx,cy,cw,ch,term_bg(),255);
         for(int r=0;r<TH;r++){ char u[TW*2+1]; l1_to_utf8((unsigned char*)w->grid[r],TW,u); text(cx,cy+r*16,u,0xd6dbe8); }
         if(focused && ((kticks()/50)&1)) fill(cx+w->tc*8,cy+w->tr*16+13,8,3,ACCENT,255);
         break; }
@@ -1239,13 +1246,14 @@ static void draw_window(int wi,int focused){
     case A_FILES:{
         { char t[40]="Archivos - "; cat(t,40,w->dir==fs_root()?"/":w->dir->name); k_strcpy(w->title,t,40); }
         fm_sidebar(w,cx,cy,ch); cx+=FMS; cw-=FMS; clip_set(cx,cy,cw,ch);                                    /* columna de lugares */
+        app_toolbar(cx,cy,cw,64);
         for(int i=0;i<8;i++){ int bw, bx=ftb_x(i,&bw); int off=((i==2||i==3||i==5||i==6||i==7)&&!w->sel)||(i==4&&!clip_path[0]);
             button(cx+bx,cy+6,bw,24,FTB[i],i==1); if(off) rrect(cx+bx,cy+6,bw,24,6,C_BG,150); }
-        rrect(cx+8,cy+36,cw-16,24,6,C_PANEL,255);
+        field(cx+8,cy+36,cw-16,24,0);
         { char p[200]; fs_path(w->dir,p,sizeof p); clip_set(cx+12,cy+36,cw-24,24); text(cx+16,cy+40,p,C_TXT); clip_set(cx,cy,cw,ch); }
         int tx=cx+cw-230, sx=cx+cw-24;
         text(cx+46,cy+66,"Nombre",C_DIM); text(tx,cy+66,"Tipo",C_DIM); text(sx-text_w("Tamano"),cy+66,"Tamano",C_DIM);
-        fill(cx+8,cy+84,cw-16,1,0xffffff,24);
+        fill(cx+8,cy+84,cw-16,1,TM->claro?0x000000:0xffffff,TM->claro?22:24);
         int n=fs_list(w->dir,fl,FLMAX), ly=cy+88, rows=fm_rows(w);
         if(w->scroll>k_max(0,n-rows)) w->scroll=k_max(0,n-rows);
         for(int i=0;i<rows && i+w->scroll<n;i++){
@@ -1266,7 +1274,7 @@ static void draw_window(int wi,int focused){
         }
         if(n>rows){ int th=ch-88-22, bh=k_max(20,th*rows/n), by=cy+88+(th-bh)*w->scroll/k_max(1,n-rows); rrect(cx+cw-10,cy+88,6,th,3,0xffffff,14); rrect(cx+cw-10,by,6,bh,3,C_DIM,170); }
         if(!n) text(cx+46,ly+6,"(carpeta vacia - clic derecho para crear algo)",C_DIM);
-        fill(cx,cy+ch-22,cw,22,C_PANEL,255);
+        app_toolbar(cx,cy+ch-22,cw,22);
         { char b[80]=""; cat_int(b,80,n); cat(b,80,n==1?" elemento":" elementos");
           if(w->sel){ cat(b,80,"  |  "); cat(b,80,w->sel->name); } b[60]=0; text(cx+10,cy+ch-19,b,C_DIM);
           const char *m=w->nstat[0]?w->nstat:(clip_path[0]?(clip_cut?"Portapapeles: cortado":"Portapapeles: copiado"):"");
@@ -1284,11 +1292,13 @@ static void draw_window(int wi,int focused){
         }
         break; }
     case A_BROWSER:{
+        app_toolbar(cx,cy,cw,36);
         button(cx+8,cy+6,32,24,"<",0);
-        rrect(cx+48,cy+6,cw-56,24,6,C_PANEL,255);
+        field(cx+48,cy+6,cw-56,24,w->editing);
+        if(ESTILO==0) card(cx+4,cy+40,cw-8,ch-44,8);
         char shown[100]; if(w->editing){ k_strcpy(shown,w->ebuf,sizeof shown); } else k_strcpy(shown,w->url,sizeof shown);
         if(w->editing && w->selall) fill(cx+57,cy+9,text_w(shown)+2,18,ACCENT,150);
-        text(cx+58,cy+10,shown,w->editing?0xffffff:C_DIM);
+        text(cx+58,cy+10,shown,w->editing?C_TXT:C_DIM);
         if(w->editing && ((kticks()/50)&1)) fill(cx+58+text_w(shown),cy+10,2,16,ACCENT,255);
         int src_len; const char *src=page_src(w,&src_len);
         int vx=cx+12, vy=cy+38, vw=cw-24, vh=ch-38;
@@ -1299,46 +1309,57 @@ static void draw_window(int wi,int focused){
         if(w->page.content_h>vh){ int bh=vh*vh/w->page.content_h; int by=vy+w->bscroll*(vh-bh)/k_max(1,w->page.content_h-vh); rrect(cx+cw-8,by,4,bh,2,C_DIM,160); }
         break; }
     case A_PROGS:{
+        app_toolbar(cx,cy,cw,56);
         text_bold(cx+16,cy+12,"Programas de Linux",C_TXT);
         text(cx+16,cy+34,"Son los programas reales de Debian. Se instalan con: instalar <nombre>",C_DIM);
         button(cx+cw-196,cy+8,86,24,"Pantalla X",0); button(cx+cw-100,cy+8,84,24,"Actualizar",1);
         int cwid=(cw-48)/2;
         for(int i=0;i<NPAPPS;i++){
             int x=cx+16+(i%2)*(cwid+16), y=cy+64+(i/2)*76, inst=papp_installed(i);
-            rrect(x,y,cwid,66,10,C_PANEL,255);
-            circle(x+32,y+33,17,PAPPS[i].col,255); { char ini[2]={PAPPS[i].name[0],0}; text_bold(x+27,y+25,ini,0xffffff); }
+            card(x,y,cwid,66,10);
+            circle(x+32,y+33,17,PAPPS[i].col,255); if(ESTILO==0){ int X0,Y0,X1,Y1; clip_get(&X0,&Y0,&X1,&Y1); clip_set(x+15,y+16,34,16); circle(x+32,y+33,16,0xffffff,80); clip_set(X0,Y0,X1-X0,Y1-Y0); } { char ini[2]={PAPPS[i].name[0],0}; text_bold(x+27,y+25,ini,0xffffff); }
             clip_set(x,y,cwid-8,66); text_bold(x+60,y+8,PAPPS[i].name,C_TXT); text(x+60,y+26,PAPPS[i].desc,C_DIM);
-            text(x+60,y+44,inst?"Instalado: clic para abrir":"Clic para instalar",inst?C_OK:0xf59e0b); clip_set(cx,cy,cw,ch);
+            text(x+60,y+44,inst?"Instalado: clic para abrir":"Clic para instalar",inst?C_OK:C_WARN); clip_set(cx,cy,cw,ch);
         }
         { dapps_scan(); int y0=cy+64+((NPAPPS+1)/2)*76+6, cols=3, bw=(cw-32-(cols-1)*8)/cols;
           char b[64]="Otros programas instalados ("; cat_int(b,64,ndapps); cat(b,64,")"); text_bold(cx+16,y0,b,C_TXT);
           if(!ndapps) text(cx+16,y0+24,"Ninguno todavia. Prueba: instalar gimp | vlc | gedit | inkscape ...",C_DIM);
           int rows=k_max(1,(cy+ch-(y0+24))/34), maxs=k_max(0,(ndapps+cols-1)/cols-rows); if(w->scroll>maxs) w->scroll=maxs;
           for(int i=w->scroll*cols;i<ndapps;i++){ int r=i/cols-w->scroll, x=cx+16+(i%cols)*(bw+8), y=y0+24+r*34; if(y+30>cy+ch) break;
-              rrect(x,y,bw,30,8,C_PANEL,255); circle(x+15,y+15,9,mix(0x3b82f6,0xf97316,(i*53)&255),255);
+              card(x,y,bw,30,8); circle(x+15,y+15,9,mix(0x3b82f6,0xf97316,(i*53)&255),255);
               { char ini[2]={dapps[i].name[0],0}; text_bold(x+11,y+7,ini,0xffffff); }
               clip_set(x+28,y,bw-32,30); text(x+30,y+7,dapps[i].name,C_TXT); clip_set(cx,cy,cw,ch); }
           if(maxs) text(cx+cw-120,y0,"flechas: mas",C_DIM); }
         break; }
-    case A_MONITOR:{
+    case A_MONITOR:{                                                   /* tarjetas: memoria, almacenamiento, disco, red */
         char b[100]; int f,dr,by; fs_usage(&f,&dr,&by); int tot=(int)(kram_kb()/1024);
-        text_bold(cx+20,cy+14,"Memoria",C_TXT);
-        b[0]=0; cat(b,100,"RAM detectada: "); cat_int(b,100,tot); cat(b,100," MB"); text(cx+20,cy+40,b,C_TXT);
-        text_bold(cx+20,cy+88,"Archivos",C_TXT);
-        b[0]=0; cat_int(b,100,f); cat(b,100," archivos, "); cat_int(b,100,dr); cat(b,100," carpetas, "); cat_int(b,100,by); cat(b,100," bytes"); text(cx+20,cy+110,b,C_TXT);
-        rrect(cx+20,cy+134,cw-40,14,7,C_PANEL,255); { int pct=by*100/(KNGFS_CAP); if(pct<1&&by>0) pct=1; if(pct>100) pct=100; if(pct) rrect(cx+20,cy+134,(cw-40)*pct/100,14,7,ACCENT,255); }
-        text_bold(cx+20,cy+164,"Disco",C_TXT);
-        b[0]=0; if(disk_sectors()){ cat(b,100,disk_model()); cat(b,100,kngfs_active()?"  (guardado automatico)":"  (sin formato kng)"); } else cat(b,100,"sin disco (los archivos se pierden al apagar)");
-        text(cx+20,cy+186,b,disk_sectors()&&kngfs_active()?C_OK:C_DIM);
-        text_bold(cx+20,cy+216,"Red",C_TXT);
-        { char nb[90]; net_info(nb,sizeof nb); nb[44]=0; text(cx+20,cy+238,nb,net_state()>=2?C_OK:C_DIM); }
-        b[0]=0; cat(b,100,"Ventanas: "); cat_int(b,100,nord); cat(b,100,"   Activo: "); cat_int(b,100,(int)(kticks()/6000)); cat(b,100," min"); text(cx+20,cy+266,b,C_DIM);
+        app_toolbar(cx,cy,cw,44); icon_cache_build(); icon_at(8,cx+12,cy+6,32,255);
+        text_bold(cx+54,cy+8,"Monitor del sistema",C_TXT);
+        b[0]=0; cat(b,100,"Encendido hace "); cat_int(b,100,(int)(kticks()/6000)); cat(b,100," min  |  "); cat_int(b,100,nord); cat(b,100,nord==1?" ventana abierta":" ventanas abiertas"); text(cx+54,cy+25,b,C_DIM);
+        int gx=cx+14, gy=cy+56, gwid=(cw-42)/2, gh2=136;
+        for(int k=0;k<4;k++){ int x=gx+(k%2)*(gwid+14), y=gy+(k/2)*(gh2+14); card(x,y,gwid,gh2,12);
+            static const char *TT2[4]={"Memoria","Almacenamiento","Disco","Red"};
+            text_bold(x+16,y+14,TT2[k],C_DIM);
+            if(k==0){ b[0]=0; cat_int(b,100,tot); cat(b,100," MB"); text_scaled(x+16,y+40,b,C_TXT,32); text(x+16,y+86,"RAM detectada",C_DIM); }
+            else if(k==1){ int pct=by*100/(KNGFS_CAP); if(pct<1&&by>0) pct=1;
+                b[0]=0; cat_int(b,100,pct); cat(b,100," %"); text_scaled(x+16,y+40,b,C_TXT,32);
+                meter(x+16,y+84,gwid-32,12,pct);
+                b[0]=0; cat_int(b,100,f); cat(b,100," archivos, "); cat_int(b,100,dr); cat(b,100," carpetas"); text(x+16,y+104,b,C_DIM); }
+            else if(k==2){ int ok=disk_sectors()&&kngfs_active(); circle(x+28,y+58,10,ok?C_OK:C_WARN,255);
+                text_bold(x+46,y+50,ok?"Guardado automatico":disk_sectors()?"Sin formato kng":"Sin disco",C_TXT);
+                clip_set(x+16,y+76,gwid-32,40); text(x+16,y+84,disk_sectors()?disk_model():"los archivos se pierden al apagar",C_DIM); clip_set(cx,cy,cw,ch); }
+            else { char nb[90]; net_info(nb,sizeof nb); int ok=net_state()>=2; circle(x+28,y+58,10,ok?C_OK:C_WARN,255);
+                text_bold(x+46,y+50,ok?"Conectada":"Sin conexion",C_TXT);
+                clip_set(x+16,y+76,gwid-32,50); { char l1[40]; k_strcpy(l1,nb,sizeof l1); text(x+16,y+84,l1,C_DIM); if(k_strlen(nb)>39) text(x+16,y+102,nb+39,C_DIM); } clip_set(cx,cy,cw,ch); }
+        }
         break; }
     case A_NOTES:{
+        app_toolbar(cx,cy,cw,36);
         button(cx+8,cy+6,70,24,"Nueva",0); button(cx+86,cy+6,80,24,"Guardar",1);
         if(w->nstat[0]) text(cx+178,cy+10,w->nstat,C_OK);
         else { char b[40]=""; cat_int(b,40,w->nlen); cat(b,40," / "); cat_int(b,40,NOTEMAX); text(cx+cw-16-text_w(b),cy+10,b,C_DIM); }
-        rrect(cx+8,cy+38,cw-16,ch-46,8,C_PANEL,255);
+        card(cx+8,cy+42,cw-16,ch-50,8);
+        if(ESTILO==0) for(int ly2=cy+46+15;ly2<cy+ch-10;ly2+=16) fill(cx+16,ly2,cw-32,1,0xcfe2f4,255);          /* Aero: hoja con renglones */
         int cols=(cw-40)/8, rows=(ch-46-16)/16, total=1, col=0;
         for(int i=0;i<w->nlen;i++){ if(w->note[i]=='\n'||col>=cols){ total++; col=0; if(w->note[i]=='\n') continue; } col++; }
         int skip=total>rows?total-rows:0, row=0; col=0;
@@ -1352,23 +1373,28 @@ static void draw_window(int wi,int focused){
         clip_reset();
         break; }
     case A_CALC:{
-        rrect(cx+14,cy+10,cw-28,58,10,C_PANEL,255);
+        card(cx+14,cy+10,cw-28,58,10);
         char b[40]; if(w->cerr) k_strcpy(b,"Error",40); else calc_fmt(w->ccur,(!w->cfresh&&w->cdec>=0)?w->cdec:-1,b,40);
         text_big(cx+cw-28-text_w_big(b),cy+34,b,w->cerr?0xff7b72:C_TXT);
         if(w->cop){ char e[48]; calc_fmt(w->cacc,-1,e,40); char o[4]={' ',w->cop=='*'?'x':(char)w->cop,0,0}; cat(e,48,o); text(cx+cw-28-text_w(e),cy+14,e,C_DIM); }
         for(int i=0;i<NCKEYS;i++){ int x,y,kw,kh; ckey_rect(&CKEYS[i],&x,&y,&kw,&kh); x+=cx; y+=cy; int k=CKEYS[i].k;
-            uint32_t bc=((k>='0'&&k<='9')||k=='.')?0x2a2e4a:(k=='=')?ACCENT:(k=='C'||k=='<'||k=='n'||k=='%')?0x3a3550:mix(0x2a2e4a,ACCENT,90);
-            rrect(x,y,kw,kh,8,0xffffff,16); rrect(x+1,y+1,kw-2,kh-2,7,bc,255);
-            text_bold(x+(kw-text_w(CKEYS[i].l))/2,y+12,CKEYS[i].l,0xffffff); }
+            int num=(k>='0'&&k<='9')||k=='.', fn=k=='C'||k=='<'||k=='n'||k=='%'; uint32_t tc=0xffffff;
+            if(ESTILO==0){ int X0,Y0,X1,Y1; clip_get(&X0,&Y0,&X1,&Y1);                                    /* Aero: teclas de gel */
+                uint32_t c0=num?0xffffff:k=='='?0x9be37a:fn?0xf4e3c8:0xbfe2ff, c1=num?0xd9e8f6:k=='='?0x2a9d3a:fn?0xd9a85a:0x2a78c8;
+                rrect(x,y,kw,kh,8,0x6f93b8,255); rrect_grad(x+1,y+1,kw-2,kh-2,7,c0,c1,255); clip_set(x,y,kw,kh/2); rrect(x+1,y+1,kw-2,kh-2,7,0xffffff,90); clip_set(X0,Y0,X1-X0,Y1-Y0);
+                tc=num?0x10283f:0xffffff; }
+            else if(ESTILO==1){ rrect(x,y,kw,kh,5,0x3a3a3a,255); rrect(x+1,y+1,kw-2,kh-2,4,k=='='?ACCENT:num?0x3b3b3b:0x323232,255); }
+            else { uint32_t bc=num?0x505050:fn?0xa5a5a5:0xff9f0a; rrect(x+2,y,kw-4,kh,kh/2,bc,255); if(fn) tc=0x000000; }   /* Mac: redondas, naranjas */
+            text_bold(x+(kw-text_w(CKEYS[i].l))/2,y+12,CKEYS[i].l,tc); }
         break; }
     case A_SNAKE:{
-        fill(cx,cy,cw,34,0x141626,255);
-        { char b[40]="Puntos: "; cat_int(b,40,w->score); text_bold(cx+14,cy+9,b,0xffffff); }
+        app_toolbar(cx,cy,cw,34);
+        { char b[40]="Puntos: "; cat_int(b,40,w->score); text_bold(cx+14,cy+9,b,C_TXT); }
         text(cx+cw-14-text_w(w->sover?"Espacio: reiniciar":w->sstart?"Flechas / WASD":"Pulsa una flecha"),cy+9,w->sover?"Espacio: reiniciar":w->sstart?"Flechas / WASD":"Pulsa una flecha",C_DIM);
         int ox=cx, oy=cy+34;
-        for(int j=0;j<SGH;j++) for(int i=0;i<SGW;i++) fill(ox+i*SCELL,oy+j*SCELL,SCELL,SCELL,((i+j)&1)?0x12141f:0x161826,255);
+        for(int j=0;j<SGH;j++) for(int i=0;i<SGW;i++) fill(ox+i*SCELL,oy+j*SCELL,SCELL,SCELL,ESTILO==0?(((i+j)&1)?0x7cc35a:0x8fd06a):(((i+j)&1)?0x12141f:0x161826),255);     /* Aero: pasto */
         if(w->fx>=0){ circle(ox+w->fx*SCELL+10,oy+w->fy*SCELL+11,7,0xef4444,255); fill(ox+w->fx*SCELL+10,oy+w->fy*SCELL+1,2,4,0x4ade80,255); }
-        for(int i=w->slen-1;i>=0;i--){ uint32_t c=mix(0x4ade80,0x166534,i*160/k_max(1,w->slen)); if(w->sover) c=mix(c,0x888888,150);
+        for(int i=w->slen-1;i>=0;i--){ uint32_t c=ESTILO==0?mix(0x60a5fa,0x1e3a8a,i*160/k_max(1,w->slen)):mix(0x4ade80,0x166534,i*160/k_max(1,w->slen)); if(w->sover) c=mix(c,0x888888,150);
             rrect(ox+w->sx[i]*SCELL+1,oy+w->sy[i]*SCELL+1,SCELL-2,SCELL-2,6,c,255); }
         { int hx=ox+w->sx[0]*SCELL+10, hy=oy+w->sy[0]*SCELL+10; circle(hx-4,hy-3,2,0x000000,255); circle(hx+4,hy-3,2,0x000000,255); }
         if(w->sover){ rrect(cx+cw/2-110,oy+SGH*SCELL/2-34,220,68,12,0x05060c,225); text_big(cx+cw/2-text_w_big("Fin del juego")/2,oy+SGH*SCELL/2-24,"Fin del juego",0xffffff);

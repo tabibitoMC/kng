@@ -341,6 +341,32 @@ static void set_sidebar(int cx,int cy,int ch){
     }
 }
 
+/* ---------------- piezas comunes de las apps segun el estilo (barra, tarjeta, campo, medidor) ---------------- */
+static void app_toolbar(int x,int y,int w,int h){
+    int X0,Y0,X1,Y1; clip_get(&X0,&Y0,&X1,&Y1);
+    if(ESTILO==0){ rrect_grad(x,y,w,h,0,0xf6fbff,0xd5e7f6,255); clip_set(x,y,w,h/2); fill(x,y,w,h/2,0xffffff,70); clip_set(X0,Y0,X1-X0,Y1-Y0); fill(x,y+h-1,w,1,0xa9c9e6,255); }
+    else if(ESTILO==1){ fill(x,y,w,h,0x272727,255); fill(x,y+h-1,w,1,0x333333,255); }
+    else { rrect_grad(x,y,w,h,0,0x38383a,0x2c2c2e,255); fill(x,y+h-1,w,1,0x000000,140); }
+}
+static void card(int x,int y,int w,int h,int r){
+    if(ESTILO==0){ rrect(x,y+2,w,h,r,0x1d4f80,28); rrect(x,y,w,h,r,0xa9c9e6,255); rrect_grad(x+1,y+1,w-2,h-2,r-1,0xffffff,0xeef6fd,255); }
+    else if(ESTILO==1){ rrect(x,y,w,h,r,0x343434,255); rrect(x+1,y+1,w-2,h-2,r-1,0x2b2b2b,255); }
+    else { rrect(x,y,w,h,r,0x3c3c3e,255); rrect(x+1,y+1,w-2,h-2,r-1,0x2a2a2c,255); }
+}
+static void field(int x,int y,int w,int h,int foc){
+    if(ESTILO==0){ rrect(x,y,w,h,h/2,foc?ACCENT:0x9cc0e0,255); rrect(x+1,y+1,w-2,h-2,h/2-1,0xffffff,255); if(foc) rrect(x-2,y-2,w+4,h+4,h/2+2,ACCENT,40); }
+    else if(ESTILO==1){ rrect(x,y,w,h,5,0x3a3a3a,255); rrect(x+1,y+1,w-2,h-2,4,0x2d2d2d,255); fill(x+2,y+h-(foc?2:1),w-4,foc?2:1,foc?ACCENT:0x8a8a8a,255); }
+    else { rrect(x,y,w,h,h/2,foc?ACCENT:0x4a4a4c,255); rrect(x+1,y+1,w-2,h-2,h/2-1,0x1c1c1e,255); }
+}
+static void meter(int x,int y,int w,int h,int pct){
+    int X0,Y0,X1,Y1; clip_get(&X0,&Y0,&X1,&Y1); pct=k_max(0,k_min(100,pct)); int fw=(w-2)*pct/100;
+    if(ESTILO==0){ rrect(x,y,w,h,3,0x8aa6c0,255); rrect_grad(x+1,y+1,w-2,h-2,2,0xf2f2f2,0xd8d8d8,255);          /* Aero: barra verde de Windows 7 */
+        if(fw>2){ rrect_grad(x+1,y+1,fw,h-2,2,0xa8ee8a,0x27a02a,255); clip_set(x,y,w,h/2); rrect(x+1,y+1,fw,h-2,2,0xffffff,90); clip_set(X0,Y0,X1-X0,Y1-Y0); } }
+    else if(ESTILO==1){ int my2=y+h/2-2; rrect(x,my2,w,4,2,0x4a4a4a,255); if(fw>2) rrect(x,my2,fw+2,4,2,ACCENT,255); }
+    else { rrect(x,y,w,h,h/2,0x3a3a3c,255); if(fw>2) rrect(x,y,fw+2,h,h/2,ACCENT,255); }
+}
+static uint32_t term_bg(void){ return ESTILO==0?0x0b1a2e:ESTILO==1?0x0c0c0c:0x1e1e1e; }
+
 /* ---------------- columna lateral generica (Archivos) y seleccion de filas ---------------- */
 static void side_bg(int x,int y,int w,int h){
     int X0,Y0,X1,Y1; clip_get(&X0,&Y0,&X1,&Y1);
