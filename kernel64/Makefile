@@ -3,7 +3,7 @@ CC      = gcc
 K       = ../kernel
 KFLAGS  = -m64 -march=x86-64 -mtune=generic -std=gnu11 -O2 -ffreestanding -fno-pie -no-pie -mcmodel=small -mno-red-zone -fno-stack-protector -fno-asynchronous-unwind-tables -fno-builtin -fno-tree-loop-distribute-patterns -mgeneral-regs-only -Wall -Wextra -nostdlib -I$(K) -DKNG_ARCH='"x86_64, 64 bits"'
 LDFLAGS = -m64 -T linker64.ld -nostdlib -static -no-pie -Wl,-z,noexecstack -Wl,--build-id=none -Wl,-z,max-page-size=4096
-OBJS    = kernel64.o proc64.o proc64s.o sock.o blob64.o gfx.o fs.o html.o gui.o net.o disk.o kbd.o zip.o
+OBJS    = kernel64.o proc64.o proc64s.o sock.o blob64.o gfx.o fs.o html.o gui.o net.o hda.o disk.o kbd.o zip.o
 
 UFLAGS = -m64 -march=x86-64 -mtune=generic -O2 -ffreestanding -fPIE -pie -nostdlib -fno-stack-protector -Wl,-z,max-page-size=4096 -Wl,--build-id=none -Wl,-e,_start -Wl,--no-dynamic-linker
 
@@ -34,7 +34,7 @@ sock.o: sock.c sock.h $(K)/net.h $(K)/kng.h
 	$(CC) $(KFLAGS) -c $< -o $@
 kernel64.o: kernel64.c $(K)/kng.h $(K)/gui.h $(K)/net.h
 	$(CC) $(KFLAGS) -c $< -o $@
-%.o: $(K)/%.c $(K)/gui_estilo.inc $(K)/gui_xwin.inc $(K)/idiomas.inc $(K)/iconos_temas.h $(K)/kng.h $(K)/gfx.h $(K)/gui.h $(K)/fs.h $(K)/html.h $(K)/net.h $(K)/disk.h $(K)/kbd.h $(K)/net_pcnet_virtio.h
+%.o: $(K)/%.c $(K)/gui_estilo.inc $(K)/gui_xwin.inc $(K)/idiomas.inc $(K)/iconos_temas.h $(K)/kng.h $(K)/gfx.h $(K)/gui.h $(K)/fs.h $(K)/html.h $(K)/net.h $(K)/hda.h $(K)/disk.h $(K)/kbd.h $(K)/net_pcnet_virtio.h
 	$(CC) $(KFLAGS) -c $< -o $@
 run: kng-kernel64-text.elf
 	qemu-system-x86_64 -kernel kng-kernel64-text.elf -serial stdio -m 256M -netdev user,id=n0 -device e1000,netdev=n0

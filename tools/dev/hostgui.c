@@ -49,6 +49,9 @@ int net_state(void){ return 2; }
 #include "../../kernel/html.c"
 #include "../../kernel/kbd.c"
 #include "../../kernel/zip.c"
+#define HOSTNET 1
+#include "../../kernel/hda.c"
+#undef HOSTNET
 /* lo que en el kernel real ponen el shell y los procesos */
 int kattach_pid; char kshell_cwd[96]="/"; void (*kproc_done)(int,int); void kproc_key(int c){ (void)c; }
 static int kev[4096][3], nkev; void kinput_event(int t,int c,int v){ if(nkev<4096){ kev[nkev][0]=t; kev[nkev][1]=c; kev[nkev][2]=v; nkev++; } } void kserial_puts(const char *s){ (void)s; }

@@ -15,6 +15,7 @@ static uint32_t fs_now_fn(void);
 static uint64_t wall_sec(void);
 #include "sock.h"
 #include "net.h"
+#include "hda.h"
 
 typedef uint64_t u64; typedef uint32_t u32; typedef uint16_t u16; typedef uint8_t u8;
 void kprintf(const char *f,...);
@@ -481,7 +482,11 @@ static int is_pty(int dev); static int pty_events(int dev);
 static void etc_defaults(void){
     FsNode *root=fs_root(), *etc=root?fs_find(root,"etc"):0; if(!etc) return;
     static const struct { const char *n,*d; } L[]={{"hosts","127.0.0.1 localhost\n10.0.2.15 kng\n"},{"hostname","kng\n"},{"passwd","root:x:0:0:root:/root:/bin/sh\nnobody:x:65534:65534:nobody:/:/bin/false\n"},
-        {"group","root:x:0:\nnogroup:x:65534:\n"},{"nsswitch.conf","passwd: files\ngroup: files\nhosts: files dns\n"},{"os-release","NAME=\"Viru OS\"\nID=kng\nPRETTY_NAME=\"Viru OS (kng)\"\n"},{"machine-id","6b6e6700000040008000000000000001\n"}};
+        {"group","root:x:0:\nnogroup:x:65534:\n"},{"nsswitch.conf","passwd: files\ngroup: files\nhosts: files dns\n"},{"os-release","NAME=\"Viru OS\"\nID=kng\nPRETTY_NAME=\"Viru OS (kng)\"\n"},
+        {"asound.conf","# Sonido de Viru OS: todo programa ALSA (Chrome, Brave, Firefox...) sale por /dev/dsp\n"
+         "pcm.!default { type plug slave { pcm \"kngdsp\" format S16_LE rate 48000 channels 2 } hint { show on description \"Viru OS\" } }\n"
+         "pcm.kngdsp { type file slave.pcm \"null\" file \"/dev/dsp\" format \"raw\" }\n"
+         "ctl.!default { type hw card 0 }\n"},{"machine-id","6b6e6700000040008000000000000001\n"}};
     for(unsigned i=0;i<sizeof L/sizeof *L;i++) if(!fs_find(etc,L[i].n)){ FsNode *n=fs_create(etc,L[i].n,L[i].d,k_strlen(L[i].d)); if(n) n->sys=1; }
 }
 static void refresh_resolv(void){
@@ -765,6 +770,7 @@ static u64 sys_dispatch(struct regs *r){
         if(a2==0x5421){ int v=0; if(a3&&ucopy_from(CP,&v,a3,4)) return RET_ERR(EFAULT); if(v) tf->flags|=0x800; else tf->flags&=~0x800; return 0; }      /* FIONBIO */
         if(is_tty) return tty_ioctl(a2,a3);
         if(tf->type==10&&is_pty(tf->aux)) return pty_ioctl(tf,a2,a3);
+        if(tf->type==10&&tf->aux==DEV_SNDCTL) return sndctl_ioctl(a2,a3);
         if(a2==0x541B){ int v=0; if(tf->type==3) v=tf->pipe->count; else if(tf->type==5) v=sock_avail(tf->aux); return ucopy_to(CP,a3,&v,4)?RET_ERR(EFAULT):0; }   /* FIONREAD */
         return RET_ERR(ENOTTY); }
     case 17: return sys_pio(a1,a2,a3,a4,0);

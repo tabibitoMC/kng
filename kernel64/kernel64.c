@@ -11,6 +11,7 @@ void gfx_set_bpp(int bpp);
 #include "kbd.h"
 #include "gui.h"
 #include "net.h"
+#include "hda.h"
 #include "fs.h"
 #include "disk.h"
 
@@ -490,7 +491,7 @@ int krtc(int *h,int *m){
     *h=hh%24; *m=mm%60; return 0;
 }
 
-static void idle64(void){ net_poll(); if(gui_mode) gui_frame(); }
+static void idle64(void){ net_poll(); hda_poll(); if(gui_mode) gui_frame(); }
 void kmain64(uint32_t magic, struct mb_info *mi){
     serial_init(); clear();
     uint32_t fb_addr=0,fb_pitch=0,fb_w=0,fb_h=0,fb_ok=0;
@@ -516,6 +517,7 @@ void kmain64(uint32_t magic, struct mb_info *mi){
     kng_mmio_map=mmio_map;
     if(!fb_ok){ int r=kngfs_mount(); fs_track=1; if(r==0) kprintf("[ok] datos guardados cargados desde el disco (%s)\n",disk_kind()); }
     if(net_init()==0){ char nb[90]; net_info(nb,sizeof nb); kprintf("[ok] %s\n",nb); } else kprintf("[i] sin tarjeta de red compatible (e1000 / RTL8139)\n");
+    if(hda_init()==0) kprintf("[ok] sonido: %s\n",hda_desc()); else kprintf("[i] %s\n",hda_desc());
     if(fb_ok){
         kprintf("[ok] framebuffer %ux%u 32 bpp en 0x%x. Iniciando escritorio...\n",fb_w,fb_h,fb_addr);
         fb_wc(fb_addr,fb_pitch*fb_h);
@@ -530,7 +532,7 @@ void kmain64(uint32_t magic, struct mb_info *mi){
                 { int rb; while((rb=rk_pop())>=0) gui_rawkey(rb); }
                 int c; while((c=getc_nb())>=0) gui_key(c);
                 struct mev e; while(mouse_pop(&e)) gui_mouse_event(e.dx,e.dy,e.b);
-                net_poll(); proc_pump(); gui_frame();
+                net_poll(); hda_poll(); proc_pump(); gui_frame();
                 if(!proc_has_ready()) __asm__ volatile("sti;hlt"); else __asm__ volatile("sti");   /* dormir solo si no hay procesos listos: si no, cada bloqueo costaba un tic de 10 ms */
             }
         }
@@ -540,7 +542,7 @@ void kmain64(uint32_t magic, struct mb_info *mi){
     char line[128]; int n=0; kprintf("kng> ");
     for(;;){
         int c=getc_nb();
-        if(c<0){ net_poll(); proc_pump(); __asm__ volatile("sti;hlt"); continue; }
+        if(c<0){ net_poll(); hda_poll(); proc_pump(); __asm__ volatile("sti;hlt"); continue; }
         if(c=='\n'){ putc('\n'); line[n]=0; kshell_exec(line); n=0; kprintf("kng> "); }
         else if(c=='\b'){ if(n>0){ n--; putc('\b'); } }
         else if(c>=32 && n<127){ line[n++]=(char)c; putc((char)c); }

@@ -1,0 +1,32 @@
+name: sonido
+# Prueba el driver de sonido (Intel HDA) en QEMU: la salida se graba en sonido.wav y se analiza.
+on:
+  workflow_dispatch:
+  push:
+    paths: [ 'kernel/hda.c', '.github/workflows/sonido.yml', 'tools/ci/sonido.txt' ]
+jobs:
+  sonido:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Herramientas
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 gcc gcc-multilib binutils python3 debootstrap debian-archive-keyring cpio gzip
+      - name: Compilar kernel de 64 bits
+        run: make -C kernel64
+      - name: Debian real (cache)
+        uses: actions/cache@v4
+        with:
+          path: build/debian.cpio.gz
+          key: debian-${{ hashFiles('tools/mkdebian.sh', 'tools/rootfs-es/**') }}
+      - name: Probar
+        run: |
+          [ -f build/debian.cpio.gz ] || bash tools/mkdebian.sh
+          zcat build/debian.cpio.gz > debian.cpio
+          python3 tools/mkrootfs.py --debian kng-extra.cpio 2>/dev/null
+          QMON=/tmp/qmon.sock KELF=kernel64/kng-kernel64-text.elf python3 tools/ci_drive.py tools/ci/sonido.txt sonido.log -- qemu-system-x86_64 -monitor unix:/tmp/qmon.sock,server,nowait -kernel kernel64/kng-kernel64-text.elf -initrd debian.cpio,kng-extra.cpio -display none -serial stdio -m 2G -audiodev wav,id=snd0,path=sonido.wav -device intel-hda -device hda-output,audiodev=snd0 || true
+          echo "=== registro ==="; cat sonido.log
+          echo "=== wav ==="; python3 tools/ci/wavinfo.py sonido.wav || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: sonido, path: "sonido.*" }

@@ -3,6 +3,7 @@
  * Codigo propio escrito a partir de las especificaciones (RFC 791/792/793/826/1035/2131, manuales de Intel y Realtek).
  * Memoria DMA: arreglos estaticos en la imagen del kernel (identidad: direccion virtual = fisica, por debajo de 4 GB). */
 #include "net.h"
+#include "hda.h"
 
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32;
 
@@ -892,6 +893,7 @@ static void wget_step(void){
 }
 int net_cmd(char *l){
     while(*l==' ') l++;
+    if(hda_cmd(l)) return 1;                                      /* sonido, sonido prueba, sonido volumen N */
     if(!k_strcmp(l,"red renovar")){ if(!nic){ kprintf("Sin tarjeta de red compatible.\n"); return 1; } net_start(); kprintf("Pidiendo direccion al router (DHCP)... escribe 'red' en unos segundos.\n"); return 1; }
     if(!k_strcmp(l,"red")||!k_strcmp(l,"ip")||!k_strcmp(l,"ifconfig")){
         if(!nic){ kprintf("Sin tarjeta de red compatible (soportadas: Intel e1000, Realtek RTL8139).\n"); return 1; }

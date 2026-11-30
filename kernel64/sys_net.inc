@@ -11,6 +11,7 @@ static void sock_cred_reset(int s){ if(s>=0&&s<NPASS){ sock_passcred[s]=0; sock_
 #define PNVAL 0x020
 enum { EBADMSG_=74, ENOTSOCK=88, EAFNOSUPPORT=97, EINPROGRESS=115, EWOULDBLOCK_=11, EPERM=1, ENOTCONN=107, EOPNOTSUPP=95, ENODEV=19, ESPIPE=29, EACCES=13 };
 enum { DEV_NULL=1, DEV_ZERO, DEV_RANDOM, DEV_TTY, DEV_FB, DEV_EVENT, DEV_FULL };
+enum { DEV_DSP=9, DEV_SNDCTL=10 };                                /* sonido: /dev/dsp (PCM 48 kHz 16 bits estereo) y /dev/snd/controlC0 (para que ALSA vea una tarjeta) */
 
 static int fd_events_p(Proc *pr,int fdn);
 static int w_fd(Task *t){ return fd_events_p(t->pr,t->wa_fd)&(t->wa_mask|PERR|PHUP|PNVAL); }
@@ -400,8 +401,28 @@ static u64 dev_write(FD *f,u64 buf,u64 n){
     case DEV_FULL: return RET_ERR(28);
     case DEV_EVENT: return n;
     case DEV_TTY: while(done<n){ u64 c=n-done>sizeof tmp?sizeof tmp:n-done; if(ucopy_from(CP,tmp,buf+done,c)) return done?done:RET_ERR(EFAULT); k_write_console((char*)tmp,(int)c); done+=c; } return n;
+    case DEV_DSP:                                                   /* audio de los programas (ALSA "file" -> /dev/dsp): espera si el anillo va lleno */
+        while(done<n){ u64 c=n-done>sizeof tmp?sizeof tmp:n-done; if(ucopy_from(CP,tmp,buf+done,c)) return done?done:RET_ERR(EFAULT);
+            u64 off=0; while(off<c){ int k=hda_write(tmp+off,(int)(c-off)); off+=(u64)k;
+                if(!k){ if(f->flags&0x800){ done+=off; return done?done:RET_ERR(EAGAIN); } if(INTR()) return done+off?done+off:RET_ERR(EINTR); cur->wake_at=(u64)(kticks()+1); block(T_SLEEP); } }
+            done+=c; }
+        return n;
+    case DEV_SNDCTL: return RET_ERR(22);
     }
     return RET_ERR(ENODEV);
+}
+/* ioctl de /dev/snd/controlC0: lo minimo para que libasound (snd_card_next, snd_device_name_hint) vea "la tarjeta 0".
+   El sonido en si va por /etc/asound.conf: pcm.default = plug -> file /dev/dsp. */
+static u64 sndctl_ioctl(u64 req,u64 arg){
+    if(((req>>8)&0xFF)!='U') return RET_ERR(25);
+    int nr=(int)(req&0xFF);
+    if(nr==0x00){ int v=0x00020008; return ucopy_to(CP,arg,&v,4)?RET_ERR(EFAULT):0; }          /* PVERSION 2.0.8 */
+    if(nr==0x01){ static u8 ci[376]; memset(ci,0,sizeof ci);                                     /* CARD_INFO */
+        k_strcpy((char*)ci+8,"Viru",16); k_strcpy((char*)ci+24,"kng",16); k_strcpy((char*)ci+40,"Viru OS",32);
+        k_strcpy((char*)ci+72,"Sonido de Viru OS",80); k_strcpy((char*)ci+168,"Viru OS",80);
+        u64 sz=(req>>16)&0x3FFF; if(sz>sizeof ci||!sz) sz=sizeof ci; return ucopy_to(CP,arg,ci,sz)?RET_ERR(EFAULT):0; }
+    if(nr==0x20||nr==0x30||nr==0x40){ int v=-1; return ucopy_to(CP,arg,&v,4)?RET_ERR(EFAULT):0; }   /* *_NEXT_DEVICE: no hay mas */
+    return 0;
 }
 static void dev_create(void){
     static const struct { const char *n; int d; } L[]={{"null",DEV_NULL},{"zero",DEV_ZERO},{"urandom",DEV_RANDOM},{"random",DEV_RANDOM},{"tty",DEV_TTY},{"console",DEV_TTY},{"full",DEV_FULL},{"ptmx",DEV_PTMX}};
@@ -412,6 +433,9 @@ static void dev_create(void){
     for(unsigned i=0;i<sizeof L/sizeof *L;i++) if(!fs_find(dev,L[i].n)){ FsNode *n=fs_create(dev,L[i].n,"",0); if(n){ n->sys=1; n->dev=L[i].d; } }
     const char *sub[]={"shm","input","dri","pts"}; for(unsigned i=0;i<4;i++) if(!fs_find(dev,sub[i])){ FsNode *d=fs_mkdir(dev,sub[i]); if(d) d->sys=1; }
     { FsNode *in=fs_find(dev,"input"); if(in&&!fs_find(in,"event0")){ FsNode *n=fs_create(in,"event0","",0); if(n){ n->sys=1; n->dev=DEV_EVENT; } } }
+    if(!fs_find(dev,"dsp")){ FsNode *n=fs_create(dev,"dsp","",0); if(n){ n->sys=1; n->dev=DEV_DSP; } }
+    { FsNode *sn=fs_find(dev,"snd"); if(!sn){ sn=fs_mkdir(dev,"snd"); if(sn) sn->sys=1; }
+      if(sn&&!fs_find(sn,"controlC0")){ FsNode *n=fs_create(sn,"controlC0","",0); if(n){ n->sys=1; n->dev=DEV_SNDCTL; } } }
     FsNode *tmp=fs_find(root,"tmp"); if(tmp&&!fs_find(tmp,".X11-unix")){ FsNode *d=fs_mkdir(tmp,".X11-unix"); if(d) d->sys=1; }
 }
 

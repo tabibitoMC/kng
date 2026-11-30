@@ -1,0 +1,6 @@
+# Sonido: driver Intel HDA y /dev/dsp (QEMU graba la salida en sonido.wav)
+10|sonido
+30|sonido prueba
+20|ejecutar /bin/sh -c "ls -l /dev/dsp /dev/snd; cat /etc/asound.conf"
+60|ejecutar /bin/sh -c "date +%s.%N; head -c 384000 /dev/urandom > /dev/dsp; date +%s.%N; echo dsp-ok"
+10|sonido
