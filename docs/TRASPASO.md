@@ -102,3 +102,9 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
   Fluent Emoji 3D (MIT), Mac = WhiteSur (GPL-3) + Fluent Emoji en cuadro redondeado. `gen_iconos.py` -> kernel/iconos_temas.h
   (deflate); gui.c los descomprime con `kng_inflate` (zip.c) al cambiar de estilo. `wins` ahora se reserva con kmalloc
   (el kernel64 debe terminar antes de 4 MB).
+
+## (6) Posicion de la barra e idiomas
+- Ajustes > Escritorio > "Posicion de la barra": abajo / arriba / izquierda / derecha (cfg `barra`). `dock_pos` en gui.c;
+  `dock_layout()` trabaja en eje principal/cruzado; `work_area()` da el area libre para maximizar, ajustar, abrir ventanas e iconos.
+- Ajustes > General > "Idioma": Español / Runasimi (sur) / Runashimi (Huánuco) (cfg `idioma`). Tabla en kernel/idiomas.inc;
+  gui.c redefine text()/text_w()... para pasar por `trd()`. Traduccion aproximada: falta revision de hablantes nativos.

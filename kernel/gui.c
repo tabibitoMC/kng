@@ -10,6 +10,7 @@
 #include "net.h"
 #include "disk.h"
 #include "zip.h"
+#include "idiomas.inc"                                            /* español / quechua sureño / quechua de Huánuco */
 
 enum { A_ABOUT, A_BROWSER, A_FILES, A_TERM, A_SETTINGS, A_VIEWER, A_NOTES, A_CALC, A_SNAKE, A_MONITOR, A_XSCR, A_PROGS, A_XWIN };
 #define SGW 20
@@ -49,6 +50,7 @@ static Win *wins;                                                  /* MAXW venta
 static void chrome_draw(Win *w,int f); static void chrome_title(Win *w,int f); static void tema_card(int i,int x,int y,int sel);
 static void cuenta_draw(int cx,int oy,int cw); static void cuenta_click(int lx,int y); static int cuenta_key(int c);
 static void tema_aplicar(int t,int guardar); static void dmark_bars(void); static void dmark_dock(void);
+static void work_area(int *x,int *y,int *w,int *h); static int w11_tray(int px,int py); static int dock_pos;            /* barra/dock: 0 abajo, 1 arriba, 2 izquierda, 3 derecha */
 static const char *SET_TT[8]; static void set_sidebar(int cx,int cy,int ch); static void app_toolbar(int x,int y,int w,int h); static void card(int x,int y,int w,int h,int r); static void field(int x,int y,int w,int h,int foc); static void meter(int x,int y,int w,int h,int pct); static uint32_t term_bg(void); static void icon_at(int i,int x,int y,int s,int a); static void icon_cache_build(void); static void toggle_row(int cx,int y,int cw,const char *l,const char *d,int on); static int toggle_hit(int lx,int y,int cw,int ry); static void cfg_bool(const char *k,int v); static void fm_sidebar(Win *w,int cx,int cy,int ch); static FsNode *fm_place_at(int ly); static void sel_row(int x,int y,int w,int h); static uint32_t sel_txt(void); static int set_item_at(int ly); static void xw_draw(Win *w); static void xw_shadow(Win *w,int f); static void xw_corners(const Win *w,int restore); static void launch_set(const char *nm); static void glass_panel(int x,int y,int w,int h,int r); static void aero_clock(int cx,int cy,int R);
 static char ed_suf[96]; static const char *ed_owner;                   /* extension que se conserva al reescribir un nombre (se muestra y se agrega al final) */
 static void fm_edit_done(char *buf,int *len,int max);
@@ -346,9 +348,10 @@ static Win *open_app(int type){
     case A_XWIN:     w->w=402; w->h=300+TB+1; set_title(w,"Programa de Linux"); break;
     case A_SNAKE:    w->w=SGW*SCELL+2; w->h=TB+1+34+SGH*SCELL; set_title(w,"Snake"); snake_reset(w); break;
     }
-    w->x=60+off+(gw>800?60:0); w->y=BARH+24+off;
-    if(w->x+w->w>gw) w->x=k_max(0,gw-w->w);
-    if(w->y+w->h>gh-80) w->y=k_max(BARH,gh-80-w->h);
+    { int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah);
+      w->x=ax+60+off+(gw>800?60:0); w->y=ay+24+off;
+      if(w->x+w->w>ax+aw) w->x=k_max(ax,ax+aw-w->w);
+      if(w->y+w->h>ay+ah) w->y=k_max(ay,ay+ah-w->h); }
     order[nord++]=wi; dirty=1; w->aopen=1; w->at0=kticks();
     if(type==A_BROWSER) nav(w,"kng://inicio",0);
     return w;
@@ -1051,8 +1054,8 @@ static void mu_show(int x,int y,int wi,FsNode *dir,FsNode *t){
         mu_add("Abrir terminal aqui",M_TERM); if(dir==tr) mu_add("Vaciar Papelera",M_EMPTYTRASH); mu_add("Actualizar",M_REFRESH);
     }
     mu_w=60; mu_h=8; for(int i=0;i<mu_n;i++){ int tw=text_w(mu_it[i].l)+36; if(tw>mu_w) mu_w=tw; mu_h+=mu_ih(i); }
-    int dbx,dby,dbw,dbh; dock_geom(&dbx,&dby,&dbw,&dbh);                 /* el menu no tapa el dock */
-    mu_x=x; mu_y=y; if(mu_x+mu_w>gw-4) mu_x=gw-4-mu_w; if(mu_y+mu_h>dby-6) mu_y=dby-6-mu_h; if(mu_x<4) mu_x=4; if(mu_y<BARH) mu_y=BARH;
+    int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah);                          /* el menu no tapa el dock */
+    mu_x=x; mu_y=y; if(mu_x+mu_w>ax+aw-4) mu_x=ax+aw-4-mu_w; if(mu_y+mu_h>ay+ah-6) mu_y=ay+ah-6-mu_h; if(mu_x<ax+4) mu_x=ax+4; if(mu_y<ay) mu_y=ay;
     mu_open=1; mu_hover=-1; dirty=1;
 }
 static int mu_item_at(int px,int py){
@@ -1119,7 +1122,7 @@ static void win_set_max(Win *w,int x,int y,int ww,int hh){
     win_anim_from(w); dwin(w);
     w->x=x; w->y=y; w->w=ww; w->h=hh; w->maxed=1; dirty=1;
 }
-static void win_toggle_max(Win *w){ if(w->maxed) win_restore(w); else win_set_max(w,0,BARH,gw,gh-BARH-dock_res()); }
+static void win_toggle_max(Win *w){ if(w->maxed) win_restore(w); else { int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah); win_set_max(w,ax,ay,aw,ah); } }
 static int text_w_big(const char *s){ return text_w(s)*3/2; }
 /* ---------------- ajustes: almacenamiento y pantalla ---------------- */
 typedef struct { int x, y, w, h, kind; char name[FS_NAME]; } DObj;   /* kind 0..7 = icono de la app del dock; 100 reloj; 101 sistema; 200 archivo de /Escritorio */
@@ -1431,6 +1434,8 @@ static void draw_window(int wi,int focused){
             text_bold(cx+20,oy+296,"Teclado",C_TXT);
             for(int i=0;i<3;i++) button(cx+20+i*150,oy+322,140,26,kbd_layout_name(i),kbd_layout()==i);
             text(cx+20,oy+354,"Tambien: escribe  teclado latam | es | us  en la terminal",C_DIM);
+            text_bold(cx+20,oy+384,"Idioma",C_TXT); text(cx+90,oy+384,"(quechua: traduccion aproximada)",C_DIM);
+            for(int i=0;i<NIDIOMAS;i++) button(cx+20+i*186,oy+408,176,26,IDIOMA_N[i],idioma==i);
         } else if(set_tab==1){
             char b[80]=""; cat(b,80,"Resolucion actual: "); cat_int(b,80,gw); cat(b,80," x "); cat_int(b,80,gh); cat(b,80,fb_bpp0==24?" (24 bits)":" (32 bits)");
             text_bold(cx+20,oy+14,b,C_TXT);
@@ -1478,6 +1483,8 @@ static void draw_window(int wi,int focused){
             toggle_row(cx,oy+210,cw,"Animaciones","Abrir, cerrar, minimizar y maximizar con movimiento",anim_on);
             toggle_row(cx,oy+260,cw,"Transparencias","Vidrio esmerilado en barras, dock y titulos",transp_on);
             toggle_row(cx,oy+310,cw,"Lupa del dock","Los iconos crecen al pasar el raton (Mac y Aero)",lupa_on);
+            text_bold(cx+20,oy+364,"Posicion de la barra",C_TXT);
+            { static const char *PL[4]={"Abajo","Arriba","Izquierda","Derecha"}; for(int i=0;i<4;i++) button(cx+20+i*130,oy+390,120,28,PL[i],dock_pos==i); }
         } else if(set_tab==6){                                             /* Red */
             char nb[100]; net_info(nb,sizeof nb);
             text_bold(cx+20,oy+10,"Conexion por cable (Ethernet)",C_TXT);
@@ -1562,9 +1569,10 @@ static void draw_icon(int i,int x,int y){
 static int ddrag=-1, ddx, ddy, dmoved, dlast=-1; static uint32_t dlastt;
 static void dobj_init(void){
     static const int ik[4]={1,2,4,6};
-    for(int i=0;i<4;i++){ dobj[i].kind=ik[i]; dobj[i].w=76; dobj[i].h=84; dobj[i].x=22; dobj[i].y=BARH+18+i*96; }
-    dobj[4].kind=100; dobj[4].w=210; dobj[4].h=92; dobj[4].x=gw-232; dobj[4].y=BARH+18;
-    dobj[5].kind=101; dobj[5].w=210; dobj[5].h=108; dobj[5].x=gw-232; dobj[5].y=BARH+124;
+    int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah);
+    for(int i=0;i<4;i++){ dobj[i].kind=ik[i]; dobj[i].w=76; dobj[i].h=84; dobj[i].x=ax+22; dobj[i].y=ay+18+i*96; }
+    dobj[4].kind=100; dobj[4].w=210; dobj[4].h=92; dobj[4].x=ax+aw-232; dobj[4].y=ay+18;
+    dobj[5].kind=101; dobj[5].w=210; dobj[5].h=108; dobj[5].x=ax+aw-232; dobj[5].y=ay+124;
     for(int i=6;i<NDO;i++) dobj[i].kind=-1;
 }
 static void draw_dobj(const DObj *o){
@@ -1613,7 +1621,8 @@ static void dsk_clamp(DObj *o){ if(o->x<0) o->x=0; if(o->y<BARH) o->y=BARH; if(o
 static void dsk_moveto(int i,int x,int y){ DObj *o=&dobj[i]; dmark(o->x-6,o->y-6,o->w+12,o->h+12); o->x=x; o->y=y; dsk_clamp(o); dmark(o->x-6,o->y-6,o->w+12,o->h+12); }
 static void dsk_free_slot(int *x,int *y){                           /* primer hueco libre de la cuadricula, de arriba abajo y de izquierda a derecha */
     for(int col=0;col<14;col++) for(int row=0;row<8;row++){
-        int px=22+col*90, py=BARH+18+row*96; if(py+84>gh-90||px+76>gw) continue;
+        int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah);
+        int px=ax+22+col*90, py=ay+18+row*96; if(py+84>ay+ah||px+76>ax+aw) continue;
         int ok=1; for(int j=0;j<NDO&&ok;j++){ DObj *o=&dobj[j]; if(o->kind>=0&&px<o->x+o->w&&px+76>o->x&&py<o->y+o->h&&py+84>o->y) ok=0; }
         if(ok){ *x=px; *y=py; return; } }
     *x=110; *y=BARH+18;
@@ -1758,6 +1767,18 @@ static void files_click(Win *w,int lx,int ly,int cw,int ch){
     w->sel=f; w->last=f; w->lastclick=t; dirty=1;
     fd_cand=1; fd_on=0; fd_sx=mx; fd_sy=my; fd_win=wi; fs_path(f,fd_path,sizeof fd_path); k_strcpy(fd_name,f->name,sizeof fd_name);
 }
+static void dock_pos_set(int p){                                    /* mueve la barra/dock y acomoda ventanas e iconos */
+    if(p<0||p>3) return;
+    dock_pos=p; { char b[4]={(char)('0'+p),0}; cfg_set("barra",b); }
+    int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah);
+    for(int i=0;i<nord;i++){ Win *w=&wins[order[i]]; if(w->xid&&w->xpop) continue;
+        if(w->maxed){ win_set_max(w,ax,ay,aw,ah); continue; }
+        if(w->x<ax) w->x=ax;
+        if(w->y<ay) w->y=ay;
+        if(w->x+w->w>ax+aw) w->x=k_max(ax,ax+aw-w->w);
+        if(w->y+w->h>ay+ah) w->y=k_max(ay,ay+ah-w->h); }
+    dobj_init(); dsk_sync(); dirty=1;
+}
 static void settings_click(int lx,int ly,int cw,int ch){
     if(lx<SBW){ int i=set_item_at(ly); if(i>=0&&i!=set_tab){ set_tab=i; fmt_confirm=0; cf_sel=-1; cf_msg[0]=0; dirty=1; } return; }
     lx-=SBW; cw-=SBW;
@@ -1771,6 +1792,7 @@ static void settings_click(int lx,int ly,int cw,int ch){
         else if(in_rect(lx,y,20,322,140,26)) set_layout(KBD_US);
         else if(in_rect(lx,y,170,322,140,26)) set_layout(KBD_LATAM);
         else if(in_rect(lx,y,320,322,140,26)) set_layout(KBD_ES);
+        else for(int i=0;i<NIDIOMAS;i++) if(in_rect(lx,y,20+i*186,408,176,26)){ char b[4]={(char)('0'+i),0}; idioma=i; cfg_set("idioma",b); dirty=1; }
     } else if(set_tab==1){
         if(bga_ok()) for(int i=0;i<NRES;i++) if(in_rect(lx,y,20+(i%3)*160,70+(i/3)*36,150,28)){ set_resolution(RES[i][0],RES[i][1]); return; }
         for(int i=0;i<NTEMAS;i++) if(in_rect(lx,y,20+i*196,226,180,130)){ if(tema!=i) tema_aplicar(i,1); return; }
@@ -1790,6 +1812,7 @@ static void settings_click(int lx,int ly,int cw,int ch){
         else if(toggle_hit(lx,y,cw,210)){ anim_on=!anim_on; cfg_bool("anim",anim_on); }
         else if(toggle_hit(lx,y,cw,260)){ transp_on=!transp_on; cfg_bool("transp",transp_on); }
         else if(toggle_hit(lx,y,cw,310)){ lupa_on=!lupa_on; cfg_bool("lupa",lupa_on); }
+        else for(int i=0;i<4;i++) if(in_rect(lx,y,20+i*130,390,120,28)) dock_pos_set(i);
         dirty=1;
     } else if(set_tab==6){
         if(in_rect(lx,y,20,96,220,28)){ run_quiet("red renovar"); dirty=1; }
@@ -1859,7 +1882,7 @@ static void on_press(void){
         dirty=1; return; }
     if(d>=0){ int had=0; for(int k=0;k<nord;k++) if(wins[order[k]].type==DOCK_APP[d]) had=1;
         open_app(DOCK_APP[d]); if(!had&&ESTILO!=1){ bnc_i=d; bnc_t=kticks(); } dirty=1; return; }
-    if(d==-2){ if(ESTILO==1&&mx>gw-170){ pw_open=!pw_open; pw_mark(); } return; }
+    if(d==-2){ if(w11_tray(mx,my)){ pw_open=!pw_open; pw_mark(); } return; }
     if(my<BARH){ if(mx>gw-48){ pw_open=!pw_open; pw_mark(); } return; }
     for(int k=nord-1;k>=0;k--){
         int wi=order[k]; Win *w=&wins[wi]; if(w->minim) continue;
@@ -1945,9 +1968,10 @@ static void mouse_set(int x,int y,int b){
         if(b&1){ Win *w=&wins[drag]; dwin(w); w->x=mx-dragdx; w->y=k_max(BARH,my-dragdy); dwin(w); }
         if(released){ Win *w=&wins[drag]; drag=-1;
             if(win_resizable(w)){
-                if(my<=BARH+3){ win_set_max(w,0,BARH,gw,gh-BARH-dock_res()); }
-                else if(mx<=3){ win_set_max(w,0,BARH,gw/2,gh-BARH-dock_res()); }
-                else if(mx>=gw-4){ win_set_max(w,gw/2,BARH,gw-gw/2,gh-BARH-dock_res()); } } }
+                int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah);
+                if(my<=BARH+3){ win_set_max(w,ax,ay,aw,ah); }
+                else if(mx<=3){ win_set_max(w,ax,ay,aw/2,ah); }
+                else if(mx>=gw-4){ win_set_max(w,ax+aw/2,ay,aw-aw/2,ah); } } }
     }
     if(ddrag>=0){
         DObj *o=&dobj[ddrag];

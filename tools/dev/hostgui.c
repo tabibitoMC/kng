@@ -205,6 +205,30 @@ int main(void){
     /* cada app en cada estilo (para revisar el diseno) */
     for(int t=0;t<NTEMAS;t++){ tema_aplicar(t,0); static const int AP[]={A_ABOUT,A_BROWSER,A_TERM,A_NOTES,A_CALC,A_SNAKE,A_MONITOR,A_PROGS};
         for(int i=0;i<8;i++){ char n[64]; open_new=0; Win *w=open_app(AP[i]); if(!w) continue; w->aopen=0; T+=30; gui_frame(); dirty=1; snprintf(n,sizeof n,"70_app%d_t%d",i,t); shot(n); closeall(); } }
+    /* posicion de la barra (abajo, arriba, izquierda, derecha) en cada estilo, y el dock sigue funcionando */
+    for(int t=0;t<NTEMAS;t++){ tema_aplicar(t,0);
+        for(int p=0;p<4;p++){ char n[64]; dock_pos_set(p);
+            dock(2); if(win_top()<0||wins[win_top()].type!=A_FILES){ printf("tema %d pos %d\n",t,p); puts("FALLO dock en otra posicion"); return 1; }
+            { Win *w=&wins[win_top()]; int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah); win_toggle_max(w); T+=40; gui_frame();
+              if(w->x!=ax||w->y!=ay||w->w!=aw||w->h!=ah){ puts("FALLO maximizar fuera del area libre"); return 1; } win_toggle_max(w); T+=40; gui_frame(); }
+            dock(7); { Win *st=&wins[win_top()]; click(st->x+1+80,st->y+TB+86+2*40+18); }
+            { int x,y; dock_base_center(1,&x,&y); gui_mouse_abs(x,y,0); gui_frame(); }
+            snprintf(n,sizeof n,"80_barra_t%d_p%d",t,p); shot(n); gui_mouse_abs(gw/2,gh/2,0); closeall(); }
+        dock_pos_set(0); }
+    { char v[8]; dock_pos_set(2); cfg_get("barra",v,sizeof v); if(v[0]!='2'){ puts("FALLO guardar barra"); return 1; } dock_pos_set(0); }
+    puts("BARRA OK");
+    /* idiomas: español, quechua sureno, quechua de Huanuco */
+    for(int t=0;t<NTEMAS;t++){ tema_aplicar(t,0);
+        for(int l=1;l<NIDIOMAS;l++){ char n[64];
+            dock(7); { Win *st=&wins[win_top()]; click(st->x+1+80,st->y+TB+86+18); click(st->x+1+SBW+20+l*186+10,st->y+TB+SOY+408+10); }
+            if(idioma!=l){ puts("FALLO elegir idioma"); return 1; }
+            dock(2); { int x,y; dock_base_center(2,&x,&y); gui_mouse_abs(x,y,0); gui_frame(); }
+            snprintf(n,sizeof n,"81_idioma%d_t%d",l,t); shot(n); gui_mouse_abs(gw/2,gh/2,0);
+            pw_open=1; pw_hov=0; dirty=1; snprintf(n,sizeof n,"82_idioma%d_t%d_apagar",l,t); shot(n); pw_open=0; pw_hov=-1; closeall(); } }
+    { char v[8]; cfg_get("idioma",v,sizeof v); if(v[0]!='2'){ puts("FALLO guardar idioma"); return 1; } }
+    if(k_strcmp(trd("Apagar"),"Ushachiy")){ puts("FALLO traduccion"); return 1; }
+    idioma=0; cfg_set("idioma","0");
+    puts("IDIOMAS OK");
     tema_aplicar(0,0);
     /* usuario y contrasena */
     tema_aplicar(0,1);

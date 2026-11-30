@@ -1,7 +1,7 @@
 static void xw_requests(void);
 /* aviso "Abriendo ..." mientras un programa de Linux tarda en mostrar su ventana */
 static char launch_nm[40]; static uint32_t launch_t;
-static void launch_mark(void){ dmark(gw/2-260,gh-dock_res()-70,520,60); }
+static void launch_mark(void){ int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah); dmark(ax+aw/2-260,ay+ah-70,520,60); }
 static void launch_set(const char *nm){ k_strcpy(launch_nm,nm,sizeof launch_nm); launch_t=kticks(); if(!launch_t) launch_t=1; launch_mark(); }
 static void launch_done(void){ if(launch_t){ launch_mark(); launch_t=0; } }
 static void launch_tick(uint32_t t){ if(!launch_t) return; if(t-launch_t>12000){ launch_done(); return; } static uint32_t nx; if((int)(t-nx)>=0){ nx=t+6; launch_mark(); } }
@@ -9,7 +9,7 @@ static void launch_draw(void){
     if(!launch_t) return;
     char b[90]="Abriendo "; cat(b,sizeof b,launch_nm); cat(b,sizeof b,"...");
     const char *sub="La primera vez puede tardar 1 o 2 minutos";
-    int w=k_max(text_w(b),text_w(sub))+80, x=gw/2-w/2, y=gh-dock_res()-66;
+    int w=k_max(text_w(b),text_w(sub))+80, x, y; { int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah); x=ax+aw/2-w/2; y=ay+ah-66; }
     glass_panel(x,y,w,52,14);
     int cx=x+28, cy=y+26; uint32_t t=kticks();
     for(int i=0;i<8;i++){ int a=i*32+(int)(t*6); circle(cx+isin(a)*11/1024,cy-icos(a)*11/1024,2+(i>5),0xffffff,40+i*27); }   /* ruedita */
@@ -129,10 +129,11 @@ static void xw_sync(void){
             else {
                 set_title(w,title[0]?title:"Programa de Linux");
                 int fw=w->xcsd?0:2, fh=w->xcsd?0:TB+1, ox=w->xcsd?0:1, oy=w->xcsd?0:TB;   /* marco de kng (no en los que traen el suyo) */
-                int maxw=gw-24, maxh=gh-BARH-dock_res()-fh-14, cw=k_min(v[2],maxw), ch=k_min(v[3],maxh);
-                int placed=v[0]>=ox&&v[1]>=BARH+oy&&v[0]+cw<=gw&&v[1]+ch<=gh-dock_res();
+                int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah);
+                int maxw=aw-24, maxh=ah-fh-14, cw=k_min(v[2],maxw), ch=k_min(v[3],maxh);
+                int placed=v[0]>=ax+ox&&v[1]>=ay+oy&&v[0]+cw<=ax+aw&&v[1]+ch<=ay+ah;
                 if(placed){ w->x=v[0]-ox; w->y=v[1]-oy; }
-                else { w->x=k_max(0,(gw-cw-fw)/2+(nord%4)*24-36); w->y=k_max(BARH,BARH+12+(nord%4)*24); }
+                else { w->x=k_max(ax,ax+(aw-cw-fw)/2+(nord%4)*24-36); w->y=k_max(ay,ay+12+(nord%4)*24); }
                 w->w=cw+fw; w->h=ch+fh;
                 xw_conf(w,w->x+ox,w->y+oy,cw,ch); xw_icon_load(w);
             }
@@ -197,7 +198,7 @@ static void xw_requests(void){
             if(arg==8){ if(w->maxed){ win_restore(w); w->x=k_max(0,mx-w->w/2); w->y=k_max(BARH,my-12); } drag=wi; dragdx=mx-w->x; dragdy=my-w->y; }
             else if(arg>=0&&arg<8&&!w->maxed){ static const int E[8]={1|8,8,2|8,2,2|4,4,1|4,1};
                 rsz=wi; rsz_e=E[arg]; rsz_mx=mx; rsz_my=my; rsz_x=w->x; rsz_y=w->y; rsz_w=w->w; rsz_h=w->h; } }
-        else if(kind=='x'){ if((arg==2&&!w->maxed)||(arg==1&&!w->maxed)) win_set_max(w,0,BARH,gw,gh-BARH-dock_res()); else if(arg!=1&&w->maxed) win_restore(w); }
+        else if(kind=='x'){ if((arg==2&&!w->maxed)||(arg==1&&!w->maxed)) { int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah); win_set_max(w,ax,ay,aw,ah); } else if(arg!=1&&w->maxed) win_restore(w); }
         else if(kind=='i'&&!w->minim) win_minimize(wi);
         else if(kind=='a'){ if(w->minim){ w->minim=0; w->aopen=1; w->at0=kticks(); } focus(wi); }
         dirty=1; }

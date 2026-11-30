@@ -65,13 +65,14 @@ static uint32_t wall_px_tema(int v,int x,int y,int W,int H){
 }
 
 /* ---------------- cambio de tema y ajustes guardados ---------------- */
-static int dock_res(void){ return ESTILO==1?48:ESTILO==0?100:86; }               /* alto que se deja libre abajo al maximizar */
+/* dock_pos se declara en gui.c */
+static int dock_res(void){ return ESTILO==1?48:ESTILO==0?(dock_pos==0?100:TILE+30):86; }   /* grosor que se deja libre al maximizar */
 static uint32_t *icache[NDOCK]; static int icache_ok;              /* iconos del dock ya dibujados (alfa premultiplicado) */
 static void tema_set(int t){ if(t<0||t>=NTEMAS) return; tema=t; acc_i=-1; wall_i=TM->fondo; bar_h=ESTILO==1?0:28; icache_ok=0; }
 static void tema_aplicar(int t,int guardar){
     if(t<0||t>=NTEMAS) return;
     tema_set(t);
-    for(int i=0;i<nord;i++){ Win *w=&wins[order[i]]; if(w->y<BARH) w->y=BARH; if(w->maxed){ w->y=BARH; w->h=gh-BARH-dock_res(); } }
+    for(int i=0;i<nord;i++){ Win *w=&wins[order[i]]; if(w->y<BARH) w->y=BARH; if(w->maxed){ int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah); w->x=ax; w->y=ay; w->w=aw; w->h=ah; } }
     build_wall(); dirty=1;
     if(guardar){ char b[4]={(char)('0'+t),0}; cfg_set("tema",b); cfg_set("acento","-1"); b[0]=(char)('0'+wall_i); cfg_set("fondo",b); }
 }
@@ -86,6 +87,8 @@ static void ajustes_guardados(void){                               /* tema, acen
     if(cfg_get("widgets",v,sizeof v)) widgets_on=v[0]!='0';
     if(cfg_get("iconos",v,sizeof v)) iconos_on=v[0]!='0';
     if(cfg_get("cursor",v,sizeof v)) cursor_big=v[0]=='1';
+    if(cfg_get("barra",v,sizeof v)&&v[0]>='0'&&v[0]<='3') dock_pos=v[0]-'0';
+    if(cfg_get("idioma",v,sizeof v)&&v[0]>='0'&&v[0]<'0'+NIDIOMAS) idioma=v[0]-'0';
 }
 
 /* ---------------- iconos del dock en memoria (para escalarlos: lupa del Mac, barra de Windows) ---------------- */
@@ -118,59 +121,84 @@ static void icon_at(int i,int x,int y,int s,int a){
 }
 
 /* ---------------- dock (Aero y Mac) o barra de tareas (Windows 11) ---------------- */
-/* Los primeros NDOCK iconos son los programas de kng; despues van los programas de Linux abiertos (gui_xwin.inc). */
+/* Los primeros NDOCK iconos son los programas de kng; despues van los programas de Linux abiertos (gui_xwin.inc).
+   dock_pos: 0 abajo, 1 arriba, 2 izquierda, 3 derecha (Ajustes > Escritorio). */
 #define XW_EXTRA 8
+#define DVERT (dock_pos>=2)
 static int xw_count_dock(int *idx);
 typedef struct { int x,y,s; } DSlot;
-static DSlot dsl[NDOCK+XW_EXTRA]; static int dbx,dby,dbw,dbh, dock_n=NDOCK, dock_xw[XW_EXTRA];
+static DSlot dsl[NDOCK+XW_EXTRA]; static int dbx,dby,dbw,dbh, dock_n=NDOCK, dock_xw[XW_EXTRA], dock_nomag;
 static int bnc_i=-1; static uint32_t bnc_t;                        /* icono que rebota al abrir un programa */
 static int dock_count(void){ dock_n=NDOCK+xw_count_dock(dock_xw); return dock_n; }
-static int dock_bh(void){ return ESTILO==0?TILE+30:TILE+16; }        /* Aero: repisa mas alta para el reflejo */
+static int dock_bh(void){ return ESTILO==0&&dock_pos==0?TILE+30:TILE+16; }   /* Aero abajo: repisa mas alta para el reflejo */
 static int dock_itop(void){ return ESTILO==0?6:8; }
-static int dock_near(void){
-    int n=dock_n, bw0=n*TILE+(n-1)*14+28, bx0=(gw-bw0)/2, by0=gh-dock_bh()-10;
-    return mx>=bx0-20&&mx<bx0+bw0+20&&my>=by0-34&&my<gh;
+static void dock_base_rect(int *x,int *y,int *w,int *h){            /* el dock sin lupa */
+    int n=dock_n, L=n*TILE+(n-1)*14+28, bh=dock_bh();
+    if(!DVERT){ *x=(gw-L)/2; *w=L; *h=bh; *y=dock_pos==0?gh-bh-10:BARH+10; }
+    else { *y=(BARH+gh-L)/2; *h=L; *w=bh; *x=dock_pos==2?10:gw-bh-10; }
 }
+static int dock_near(void){ int x,y,w,h; dock_base_rect(&x,&y,&w,&h); return in_rect(mx,my,x-34,y-34,w+68,h+68); }
 static void dock_layout(void){
-    int n=dock_count();
-    if(ESTILO==1){ int S=36, G=10, tot=n*S+(n-1)*G+(n>NDOCK?14:0), x0=(gw-tot)/2;
-        dbx=0; dby=gh-48; dbw=gw; dbh=48;
-        for(int i=0;i<n;i++){ dsl[i].x=x0+i*(S+G)+(i>=NDOCK?14:0); dsl[i].y=dby+6; dsl[i].s=S; }
+    int n=dock_count(), V=DVERT;
+    if(ESTILO==1){ int S=36, G=10, tot=n*S+(n-1)*G+(n>NDOCK?14:0);
+        if(!V){ int x0=(gw-tot)/2; dbx=0; dbw=gw; dbh=48; dby=dock_pos==0?gh-48:0;
+            for(int i=0;i<n;i++){ dsl[i].x=x0+i*(S+G)+(i>=NDOCK?14:0); dsl[i].y=dby+6; dsl[i].s=S; } }
+        else { int y0=k_max(8,(gh-60-tot)/2); dbw=48; dbx=dock_pos==2?0:gw-48; dby=0; dbh=gh;
+            for(int i=0;i<n;i++){ dsl[i].y=y0+i*(S+G)+(i>=NDOCK?14:0); dsl[i].x=dbx+6; dsl[i].s=S; } }
         return; }
-    int bh=dock_bh(), by=gh-bh-10, s[NDOCK+XW_EXTRA], tot=0, near=dock_near()&&!mu_open&&drag<0&&!bloqueado;
-    int bw0=n*TILE+(n-1)*14+28, bx0=(gw-bw0)/2, it=dock_itop();
+    int bh=dock_bh(), s[NDOCK+XW_EXTRA], tot=0, near=!dock_nomag&&dock_near()&&!mu_open&&drag<0&&!bloqueado;
+    int L0=n*TILE+(n-1)*14+28, C=V?(BARH+gh)/2:gw/2, m0=C-L0/2, it=dock_itop(), mm=V?my:mx;
     int gmax=!lupa_on?0:ESTILO==2?30:12, rad=ESTILO==2?150:110;
-    for(int i=0;i<n;i++){ int c=bx0+14+i*(TILE+14)+TILE/2, g=0;
-        if(near){ int d=iabs(mx-c); if(d<rad) g=gmax*(1024+icos(d*128/rad))/2048; }
+    for(int i=0;i<n;i++){ int c=m0+14+i*(TILE+14)+TILE/2, g=0;
+        if(near){ int d=iabs(mm-c); if(d<rad) g=gmax*(1024+icos(d*128/rad))/2048; }
         s[i]=TILE+g; tot+=s[i]; }
-    int bw=tot+(n-1)*14+28, bx=(gw-bw)/2, x=bx+14;
+    int bl=tot+(n-1)*14+28, bm=C-bl/2, p=bm+14;
     if(near){                                                     /* el punto bajo el raton se queda quieto al ampliar */
-        int rel=mx-(bx0+7), j=rel/(TILE+14), f=rel%(TILE+14);
+        int rel=mm-(m0+7), j=rel/(TILE+14), f=rel%(TILE+14);
         if(rel<0){ j=0; f=0; }
         if(j>=n){ j=n-1; f=TILE+14; }
         int mp=0; for(int i=0;i<j;i++) mp+=s[i]+14; mp+=f*(s[j]+14)/(TILE+14);
-        x=mx-mp+7; bx=x-14; }
+        p=mm-mp+7; bm=p-14; }
+    int bc=dock_pos==0?gh-bh-10:dock_pos==1?BARH+10:dock_pos==2?10:gw-bh-10;
     uint32_t t=kticks();
-    for(int i=0;i<n;i++){ int up=0;
+    for(int i=0;i<n;i++){ int up=0, cr;
         if(i==bnc_i&&t-bnc_t<70&&anim_on){ int e=(int)(t-bnc_t); up=iabs(isin(e*256/35))*16/1024*(70-e)/70; }
-        dsl[i].x=x; dsl[i].s=s[i]; dsl[i].y=by+it+TILE-s[i]-up; x+=s[i]+14; }
-    dbx=bx; dby=by; dbw=bw; dbh=bh;
+        if(dock_pos==0) cr=bc+it+TILE-s[i]-up; else if(dock_pos==3) cr=bc+bh-8-s[i]-up; else cr=bc+8+up;   /* crece hacia dentro */
+        if(V){ dsl[i].y=p; dsl[i].x=cr; } else { dsl[i].x=p; dsl[i].y=cr; }
+        dsl[i].s=s[i]; p+=s[i]+14; }
+    if(V){ dbx=bc; dbw=bh; dby=bm; dbh=bl; } else { dbx=bm; dbw=bl; dby=bc; dbh=bh; }
 }
 __attribute__((unused)) static void dock_base_center(int i,int *x,int *y){                 /* centro del icono sin ampliar (pruebas automaticas) */
-    if(ESTILO==1){ dock_layout(); *x=dsl[i].x+dsl[i].s/2; *y=dsl[i].y+dsl[i].s/2; return; }
-    int n=dock_count(), bw0=n*TILE+(n-1)*14+28, bx0=(gw-bw0)/2, by0=gh-dock_bh()-10; *x=bx0+14+i*(TILE+14)+TILE/2; *y=by0+dock_itop()+TILE/2;
+    dock_nomag=1; dock_layout(); dock_nomag=0; *x=dsl[i].x+dsl[i].s/2; *y=dsl[i].y+dsl[i].s/2;
 }
-static void dock_geom(int *bx,int *by,int *bw,int *bh){ dock_layout(); *bx=dbx; *by=dby; *bw=dbw; *bh=dbh; }
-static void dmark_dock(void){ if(ESTILO==1) dmark(0,gh-90,gw,90); else dmark(0,gh-200,gw,200); }
+__attribute__((unused)) static void dock_geom(int *bx,int *by,int *bw,int *bh){ dock_layout(); *bx=dbx; *by=dby; *bw=dbw; *bh=dbh; }
+static void dmark_dock(void){
+    int t=ESTILO==1?90:200, v=ESTILO==1?260:340;
+    if(dock_pos==0) dmark(0,gh-t,gw,t); else if(dock_pos==1) dmark(0,BARH,gw,t);
+    else if(dock_pos==2) dmark(0,0,v,gh); else dmark(gw-v,0,v,gh);
+}
 static void dmark_bars(void){ dmark(0,0,gw,BARH); dmark_dock(); }
+static int w11_tray(int px,int py){                                 /* reloj de la barra de Windows 11: abre el menu de apagado */
+    if(ESTILO!=1) return 0;
+    if(dock_pos==0) return py>=gh-48&&px>gw-170;
+    if(dock_pos==1) return py<48&&px>gw-170;
+    if(dock_pos==2) return px<48&&py>gh-60;
+    return px>=gw-48&&py>gh-60;
+}
 static int dock_hit(int px,int py){
-    dock_layout();
-    if(ESTILO==1){ if(py<dby) return -1;
-        for(int i=0;i<dock_n;i++) if(px>=dsl[i].x-5&&px<dsl[i].x+dsl[i].s+5) return i;
+    dock_layout(); int V=DVERT;
+    if(ESTILO==1){ if(!V&&(py<dby||py>=dby+dbh)) return -1; if(V&&(px<dbx||px>=dbx+dbw)) return -1;
+        for(int i=0;i<dock_n;i++){ int q=V?py:px, a=V?dsl[i].y:dsl[i].x; if(q>=a-5&&q<a+dsl[i].s+5) return i; }
         return -2; }
-    for(int i=0;i<dock_n;i++) if(in_rect(px,py,dsl[i].x-7,dsl[i].y-4,dsl[i].s+14,dby+dbh-dsl[i].y+4)) return i;
+    for(int i=0;i<dock_n;i++){ int x=dsl[i].x, y=dsl[i].y, S=dsl[i].s;
+        if(!V){ if(px>=x-7&&px<x+S+7&&py>=k_min(y-4,dby)&&py<k_max(y+S,dby+dbh)) return i; }
+        else if(py>=y-7&&py<y+S+7&&px>=k_min(x-4,dbx)&&px<k_max(x+S+4,dbx+dbw)) return i; }
     if(in_rect(px,py,dbx,dby,dbw,dbh)) return -2;                        /* sobre el dock, pero entre iconos */
     return -1;
+}
+static void work_area(int *x,int *y,int *w,int *h){                /* lo que queda libre para las ventanas */
+    int r=dock_res(); *x=0; *y=BARH; *w=gw; *h=gh-BARH;
+    if(dock_pos==0) *h-=r; else if(dock_pos==1){ *y+=r; *h-=r; } else if(dock_pos==2){ *x=r; *w-=r; } else *w-=r;
 }
 static const char *dock_label(int i){ return i<NDOCK?DOCK_LBL[i]:wins[dock_xw[i-NDOCK]].title; }
 static int dock_running(int i,int *act){
@@ -189,8 +217,12 @@ static void xicon_draw(const Win *w,int x,int y,int S,int a){      /* icono de u
     int th=S/2; text_scaled(x+(S-th/2)/2,y+(S-th)/2,in,0xffffff,th);
 }
 static void dock_icon(int i,int x,int y,int S,int a){ if(i<NDOCK) icon_at(i,x,y,S,a); else xicon_draw(&wins[dock_xw[i-NDOCK]],x,y,S,a); }
-static void dock_tip(int i,int cx,int ly){
-    char lb[40]; k_strcpy(lb,dock_label(i),sizeof lb); int lw=text_w(lb)+16, lx=k_max(4,k_min(gw-lw-4,cx-lw/2));
+static void dock_tip(int i){
+    char lb[40]; k_strcpy(lb,dock_label(i),sizeof lb); int lw=text_w(lb)+16, th=ESTILO==1?26:24, x=dsl[i].x, y=dsl[i].y, S=dsl[i].s, lx, ly;
+    if(dock_pos==0){ lx=x+S/2-lw/2; ly=ESTILO==1?dby-34:y-32; }
+    else if(dock_pos==1){ lx=x+S/2-lw/2; ly=ESTILO==1?dby+dbh+8:y+S+8; }
+    else { ly=y+S/2-th/2; lx=dock_pos==2?(ESTILO==1?dbx+dbw+8:x+S+10):(ESTILO==1?dbx-lw-8:x-lw-10); }
+    lx=k_max(4,k_min(gw-lw-4,lx)); ly=k_max(2,k_min(gh-th-2,ly));
     if(ESTILO==2){ rrect(lx,ly,lw,24,6,0x2a2a2c,235); rrect(lx,ly,lw,24,6,0xffffff,20); }
     else if(ESTILO==1){ rrect(lx,ly,lw,26,6,0x2b2b2b,240); rrect(lx,ly,lw,26,6,0xffffff,14); ly+=1; }
     else { rrect(lx,ly,lw,24,8,0xffffff,170); rrect_grad(lx+1,ly+1,lw-2,22,7,0x5fb0f0,0x165aa8,240); clip_set(lx,ly,lw,12); rrect(lx+1,ly+1,lw-2,22,7,0xffffff,60); clip_reset(); text(lx+9,ly+5,lb,0x08294d); }
@@ -228,39 +260,52 @@ static void draw_topbar(void){
         tray_draw(gw-12,BARH/2,0xd8d8d8);
     }
 }
+static void dock_ind(int i,int *ix,int *iy){                        /* punto de "abierto" junto al borde de la pantalla */
+    int x=dsl[i].x, y=dsl[i].y, S=dsl[i].s, e=ESTILO==1?4:4;
+    if(dock_pos==0){ *ix=x+S/2; *iy=dby+dbh-e; } else if(dock_pos==1){ *ix=x+S/2; *iy=dby+e; }
+    else if(dock_pos==2){ *ix=dbx+e; *iy=y+S/2; } else { *ix=dbx+dbw-e; *iy=y+S/2; }
+}
 static void draw_dock(void){
-    icon_cache_build(); dock_layout();
+    icon_cache_build(); dock_layout(); int V=DVERT;
     if(ESTILO==1){                                                /* barra de tareas de Windows 11 */
-        vblur(0,dby,gw,dbh,8); fill(0,dby,gw,dbh,0x1b1b1f,200); fill(0,dby,gw,1,0xffffff,26);
-        for(int i=0;i<dock_n;i++){ int x=dsl[i].x, y=dsl[i].y, S=dsl[i].s, act, run=dock_running(i,&act);
+        vblur(dbx,dby,dbw,dbh,8); fill(dbx,dby,dbw,dbh,0x1b1b1f,200);
+        if(dock_pos==0) fill(0,dby,gw,1,0xffffff,26); else if(dock_pos==1) fill(0,dby+dbh-1,gw,1,0xffffff,26);
+        else if(dock_pos==2) fill(dbx+dbw-1,0,1,gh,0xffffff,26); else fill(dbx,0,1,gh,0xffffff,26);
+        for(int i=0;i<dock_n;i++){ int x=dsl[i].x, y=dsl[i].y, S=dsl[i].s, act, run=dock_running(i,&act), ix, iy;
             if(hover==i||act) rrect(x-5,y-4,S+10,S+8,6,0xffffff,act?26:18);
             dock_icon(i,x,y,S,255);
-            if(run) rrect(x+S/2-(act?9:3),dby+dbh-5,act?18:6,3,1,act?ACCENT:0x9a9a9a,255); }
-        if(dock_n>NDOCK) fill(dsl[NDOCK].x-12,dby+12,1,dbh-24,0xffffff,40);
-        if(hover>=0&&hover<dock_n) dock_tip(hover,dsl[hover].x+dsl[hover].s/2,dby-34);
-        char t[16]; clock_str(t); int tw=text_w(t); text(gw-14-tw,dby+16,t,0xffffff);
-        tray_draw(gw-24-tw,dby+dbh/2,0xd0d0d0);
+            if(run){ dock_ind(i,&ix,&iy); int L=act?18:6; if(!V) rrect(ix-L/2,iy-(dock_pos==0?1:2),L,3,1,act?ACCENT:0x9a9a9a,255); else rrect(ix-(dock_pos==2?2:1),iy-L/2,3,L,1,act?ACCENT:0x9a9a9a,255); } }
+        if(dock_n>NDOCK){ if(!V) fill(dsl[NDOCK].x-12,dby+12,1,dbh-24,0xffffff,40); else fill(dbx+12,dsl[NDOCK].y-12,dbw-24,1,0xffffff,40); }
+        if(hover>=0&&hover<dock_n) dock_tip(hover);
+        char t[16];
+        if(!V){ clock_str(t); int tw=text_w(t); text(gw-14-tw,dby+16,t,0xffffff); tray_draw(gw-24-tw,dby+dbh/2,0xd0d0d0); }
+        else { t[0]=0; if(clk_h<10) cat(t,16,"0"); cat_int(t,16,clk_h); cat(t,16,":"); if(clk_m<10) cat(t,16,"0"); cat_int(t,16,clk_m);
+            text(dbx+(dbw-text_w(t))/2,gh-34,t,0xffffff); }
         return; }
-    vblur(dbx+4,dby,dbw-8,dbh,6);
+    if(!V) vblur(dbx+4,dby,dbw-8,dbh,6); else vblur(dbx,dby+4,dbw,dbh-8,6);
     if(ESTILO==0){                                                /* Aero: repisa de vidrio con brillo y reflejo de los iconos */
         rrect(dbx,dby,dbw,dbh,18,0xffffff,110);
         rrect_grad(dbx+1,dby+1,dbw-2,dbh-2,17,0x7cc6f5,0x1c5ea8,135);
-        clip_set(dbx,dby,dbw,dbh*2/5); rrect(dbx+1,dby+1,dbw-2,dbh-2,17,0xffffff,58); clip_reset();
-        fill(dbx+18,dby+1,dbw-36,1,0xffffff,190);
-        rrect(dbx+10,dby+dbh-20,dbw-20,12,6,0x9ff0ff,38);                     /* luz de la repisa */
-        clip_set(dbx+2,dby+6+TILE+1,dbw-4,dbh-TILE-8);
-        for(int i=0;i<dock_n;i++){ int x=dsl[i].x, S=dsl[i].s, ry=dby+6+TILE+1;           /* reflejo: el icono al reves, desvaneciendose */
-            if(i<NDOCK&&icache_ok&&icache[i]) blit_pm_reflect(x,ry,S,S,icache[i],TILE,TILE,90);
-            else if(i>=NDOCK&&wins[dock_xw[i-NDOCK]].xicon){ const Win *xw=&wins[dock_xw[i-NDOCK]]; blit_pm_reflect(x+S/12,ry,S-S/6,S-S/6,xw->xicon,xw->xiw,xw->xih,90); } }
-        clip_reset();
+        if(!V) clip_set(dbx,dby,dbw,dbh*2/5); else clip_set(dbx,dby,dbw*2/5,dbh);
+        rrect(dbx+1,dby+1,dbw-2,dbh-2,17,0xffffff,58); clip_reset();
+        if(!V) fill(dbx+18,dby+1,dbw-36,1,0xffffff,190); else fill(dbx+1,dby+18,1,dbh-36,0xffffff,190);
+        if(dock_pos==0){
+            rrect(dbx+10,dby+dbh-20,dbw-20,12,6,0x9ff0ff,38);                     /* luz de la repisa */
+            clip_set(dbx+2,dby+6+TILE+1,dbw-4,dbh-TILE-8);
+            for(int i=0;i<dock_n;i++){ int x=dsl[i].x, S=dsl[i].s, ry=dby+6+TILE+1;           /* reflejo: el icono al reves, desvaneciendose */
+                if(i<NDOCK&&icache_ok&&icache[i]) blit_pm_reflect(x,ry,S,S,icache[i],TILE,TILE,90);
+                else if(i>=NDOCK&&wins[dock_xw[i-NDOCK]].xicon){ const Win *xw=&wins[dock_xw[i-NDOCK]]; blit_pm_reflect(x+S/12,ry,S-S/6,S-S/6,xw->xicon,xw->xiw,xw->xih,90); } }
+            clip_reset(); }
     } else { rrect(dbx,dby,dbw,dbh,18,0xffffff,46); rrect(dbx+1,dby+1,dbw-2,dbh-2,17,0x262628,150); }
-    if(dock_n>NDOCK){ int sx=dsl[NDOCK].x-8; fill(sx,dby+10,1,dbh-20,ESTILO==0?0xffffff:0xffffff,ESTILO==0?120:50); }
-    for(int i=0;i<dock_n;i++){ int x=dsl[i].x, y=dsl[i].y, S=dsl[i].s, act, run=dock_running(i,&act);
-        if(ESTILO==0&&(hover==i||act)){ rrect(x-5,y-5,S+10,S+10,16,0xffffff,hover==i?70:34); if(hover==i) circle(x+S/2,dby+dbh-6,S/3,0xbff4ff,40); }
+    if(dock_n>NDOCK){ int a=ESTILO==0?120:50; if(!V) fill(dsl[NDOCK].x-8,dby+10,1,dbh-20,0xffffff,a); else fill(dbx+10,dsl[NDOCK].y-8,dbw-20,1,0xffffff,a); }
+    for(int i=0;i<dock_n;i++){ int x=dsl[i].x, y=dsl[i].y, S=dsl[i].s, act, run=dock_running(i,&act), ix, iy;
+        if(ESTILO==0&&(hover==i||act)){ rrect(x-5,y-5,S+10,S+10,16,0xffffff,hover==i?70:34); if(hover==i&&dock_pos==0) circle(x+S/2,dby+dbh-6,S/3,0xbff4ff,40); }
         dock_icon(i,x,y,S,255);
-        if(run){ if(ESTILO==2) circle(x+S/2,dby+dbh-4,2,0xdddddd,255); else { rrect(x+S/2-10,dby+dbh-6,20,4,2,0xffffff,act?250:150); circle(x+S/2,dby+dbh-4,6,0xbff4ff,act?70:30); } }
+        if(run){ dock_ind(i,&ix,&iy);
+            if(ESTILO==2) circle(ix,iy,2,0xdddddd,255);
+            else { if(!V) rrect(ix-10,iy-2,20,4,2,0xffffff,act?250:150); else rrect(ix-2,iy-10,4,20,2,0xffffff,act?250:150); circle(ix,iy,6,0xbff4ff,act?70:30); } }
     }
-    if(hover>=0&&hover<dock_n) dock_tip(hover,dsl[hover].x+dsl[hover].s/2,dsl[hover].y-32);
+    if(hover>=0&&hover<dock_n) dock_tip(hover);
 }
 
 /* ---------------- paneles de vidrio (widgets, menus) y reloj de aguja ---------------- */
@@ -403,7 +448,7 @@ static void fm_sidebar(Win *w,int cx,int cy,int ch){
 static int pw_open, pw_hov=-1;
 static int pw_n(void){ return cu_user[0]?4:3; }
 static int pw_act(int i){ return cu_user[0]?i:(i==0?0:i+1); }        /* 0 ajustes, 1 bloquear, 2 reiniciar, 3 apagar */
-static void pw_geom(int *x,int *y,int *w,int *h){ *w=210; *h=12+pw_n()*38; *x=gw-*w-8; *y=ESTILO==1?gh-48-*h-8:BARH+6; }
+static void pw_geom(int *x,int *y,int *w,int *h){ *w=210; *h=12+pw_n()*38; *x=gw-*w-8; *y=BARH+6; if(ESTILO==1){ if(dock_pos==0) *y=gh-48-*h-8; else if(dock_pos==1) *y=56; else { *y=gh-*h-8; if(dock_pos==3) *x=gw-48-*w-8; else *x=56; } } }
 static void pw_mark(void){ int x,y,w,h; pw_geom(&x,&y,&w,&h); dmark(x-12,y-12,w+24,h+28); }
 static int pw_item_at(int px,int py){ int x,y,w,h; pw_geom(&x,&y,&w,&h); if(!in_rect(px,py,x,y+6,w,h-12)) return -1; return (py-y-6)/38; }
 static void pw_draw(void){
@@ -425,7 +470,7 @@ static void pw_draw(void){
 static void bloquear(void);
 static int pw_click(void){                                            /* 1 si el clic fue para el menu */
     int i=pw_item_at(mx,my); pw_mark(); pw_open=0; dirty=1;
-    if(i<0){ int tray=(my<BARH&&mx>gw-48)||(ESTILO==1&&my>=gh-48&&mx>gw-170); return tray; }
+    if(i<0){ int tray=(my<BARH&&mx>gw-48)||w11_tray(mx,my); return tray; }
     int a=pw_act(i);
     if(a==0) open_app(A_SETTINGS);
     else if(a==1) bloquear();
