@@ -652,7 +652,7 @@ static void http_begin_request(void){
     char r[1200]; r[0]=0;
     scat(r,sizeof r,"GET "); scat(r,sizeof r,hj.path); scat(r,sizeof r," HTTP/1.0\r\nHost: "); scat(r,sizeof r,hj.host);
     if(hj.port!=80){ char pb[10]; portstr(pb,hj.port); scat(r,sizeof r,pb); }
-    scat(r,sizeof r,"\r\nUser-Agent: KonigreichOS/0.6 (kng)\r\nAccept: text/html, text/plain;q=0.9, */*;q=0.1\r\nConnection: close\r\n\r\n");
+    scat(r,sizeof r,"\r\nUser-Agent: ViruOS/0.6 (kng)\r\nAccept: text/html, text/plain;q=0.9, */*;q=0.1\r\nConnection: close\r\n\r\n");
     reqlen=k_strlen(r); memcpy(req,r,(size_t)reqlen);
 }
 static int http_start(const char *url){

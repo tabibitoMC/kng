@@ -1,4 +1,4 @@
-# Módulos de Königreich OS (qué hace cada archivo)
+# Módulos de Virú OS (qué hace cada archivo)
 
 | Módulo | Archivo | Qué hace |
 |---|---|---|

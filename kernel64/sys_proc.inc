@@ -45,7 +45,7 @@ static int gen_proc(const char *path,char *o,int max){
         if(k_startswith(p,"self/")||!k_strcmp(p,"self")||k_startswith(p,"thread-self/")){ while(*p&&*p!='/') p++; if(*p=='/') p++; return gen_proc_pid(cur,p,o,max); }
         if(!k_strcmp(p,"cpuinfo")){
             u32 a,b,c,d; __asm__ volatile("cpuid":"=a"(a),"=b"(b),"=c"(c),"=d"(d):"a"(0)); char v[13]; memcpy(v,&b,4); memcpy(v+4,&d,4); memcpy(v+8,&c,4); v[12]=0;
-            PS("processor\t: 0\nvendor_id\t: "); PS(v); PS("\ncpu family\t: 6\nmodel\t\t: 60\nmodel name\t: Koenigreich virtual CPU\nstepping\t: 1\ncpu MHz\t\t: 2000.000\ncache size\t: 4096 KB\nphysical id\t: 0\nsiblings\t: 1\ncore id\t\t: 0\ncpu cores\t: 1\nfpu\t\t: yes\n");
+            PS("processor\t: 0\nvendor_id\t: "); PS(v); PS("\ncpu family\t: 6\nmodel\t\t: 60\nmodel name\t: Viru virtual CPU\nstepping\t: 1\ncpu MHz\t\t: 2000.000\ncache size\t: 4096 KB\nphysical id\t: 0\nsiblings\t: 1\ncore id\t\t: 0\ncpu cores\t: 1\nfpu\t\t: yes\n");
             { /* banderas reales del procesador (CPUID), en los nombres de Linux: asi los programas que leen /proc/cpuinfo (p. ej. el script de Chromium pide sse3 = "pni") deciden bien */
               static const struct { u8 r, b; const char *n; } cf[]={
                 {0,0,"fpu"},{0,1,"vme"},{0,2,"de"},{0,3,"pse"},{0,4,"tsc"},{0,5,"msr"},{0,6,"pae"},{0,7,"mce"},{0,8,"cx8"},{0,9,"apic"},{0,11,"sep"},{0,12,"mtrr"},{0,13,"pge"},{0,14,"mca"},{0,15,"cmov"},{0,16,"pat"},{0,17,"pse36"},{0,19,"clflush"},{0,23,"mmx"},{0,24,"fxsr"},{0,25,"sse"},{0,26,"sse2"},{0,28,"ht"},
@@ -65,7 +65,7 @@ static int gen_proc(const char *path,char *o,int max){
         if(!k_strcmp(p,"meminfo")){
             u64 used,fr; kheap_info(&used,&fr); u64 tot=kram_kb(); u64 fk=fr/1024;
             PS("MemTotal:       "); PU(tot); PS(" kB\nMemFree:        "); PU(fk); PS(" kB\nMemAvailable:   "); PU(fk); PS(" kB\nBuffers:        0 kB\nCached:         0 kB\nSwapCached:     0 kB\nSwapTotal:      0 kB\nSwapFree:       0 kB\n"); return n; }
-        if(!k_strcmp(p,"version")){ PS("Linux version 6.1.0-kng (kng@konigreich) (gcc) #1 SMP kng-compat\n"); return n; }
+        if(!k_strcmp(p,"version")){ PS("Linux version 6.1.0-kng (kng@viru) (gcc) #1 SMP kng-compat\n"); return n; }
         if(!k_strcmp(p,"uptime")){ u32 k=kticks(); PU(k/100); PS("."); PU((k%100)/10); PU(k%10); PS(" "); PU(k/100); PS(".00\n"); return n; }
         if(!k_strcmp(p,"loadavg")){ PS("0.00 0.00 0.00 1/"); int c=0; for(int i=0;i<MAXT;i++) if(tasks[i].state!=T_FREE&&tasks[i].state!=T_ZOMBIE) c++; PU(c); PS(" "); PU(next_tid); PS("\n"); return n; }
         if(!k_strcmp(p,"stat")){ u32 k=kticks(); PS("cpu  "); PU(k); PS(" 0 0 0 0 0 0 0 0 0\ncpu0 "); PU(k); PS(" 0 0 0 0 0 0 0 0 0\nbtime 1700000000\nprocesses "); PU(next_tid); PS("\n"); return n; }

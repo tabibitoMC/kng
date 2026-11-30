@@ -20,6 +20,6 @@ jobs:
       - name: Publicar en Releases
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release view iso-latest >/dev/null 2>&1 || gh release create iso-latest --title "ISO mas reciente" --notes "ISO de Konigreich OS con Debian real. Se reemplaza en cada construccion." --prerelease
-          gh release upload iso-latest out/KonigreichOS-kng.iso out/KonigreichOS-kng.iso.sha256 --clobber
-          gh release edit iso-latest --notes "ISO de Konigreich OS con Debian real. Construido: $(date -u +%F' '%H:%M) UTC, commit ${GITHUB_SHA::7}"
+          gh release view iso-latest >/dev/null 2>&1 || gh release create iso-latest --title "ISO mas reciente" --notes "ISO de Viru OS con Debian real. Se reemplaza en cada construccion." --prerelease
+          gh release upload iso-latest out/ViruOS.iso out/ViruOS.iso.sha256 --clobber
+          gh release edit iso-latest --notes "ISO de Viru OS con Debian real. Construido: $(date -u +%F' '%H:%M) UTC, commit ${GITHUB_SHA::7}"

@@ -1,4 +1,4 @@
-/* gui.c — escritorio de Königreich OS: fondo, barra, dock, ventanas y aplicaciones integradas.
+/* gui.c — escritorio de Virú OS: fondo, barra, dock, ventanas y aplicaciones integradas.
  * Todo se dibuja por software en un backbuffer; el cursor se pinta directo sobre el frontbuffer. */
 #include "gui.h"
 #include "kbd.h"
@@ -320,11 +320,11 @@ static Win *open_app(int type){
     Win *w=&wins[wi]; memset(w,0,sizeof *w); w->used=1; w->type=type;
     int off=(nord%5)*28;
     switch(type){
-    case A_ABOUT:    w->w=440; w->h=320; set_title(w,"Acerca de Königreich OS"); break;
+    case A_ABOUT:    w->w=440; w->h=320; set_title(w,"Acerca de Virú OS"); break;
     case A_BROWSER:  w->w=720; w->h=500; set_title(w,"Navegador"); break;
     case A_FILES:    w->w=660+FMS; w->h=440; set_title(w,"Archivos"); w->dir=fs_root(); break;
     case A_TERM:     w->w=TW*8+2; w->h=TH*16+TB+1; set_title(w,"Terminal"); w->cwd=fs_root();
-                     memset(w->grid,' ',sizeof w->grid); tp(w,"Königreich OS - terminal. Escribe 'help'.\n"); term_prompt(w); break;
+                     memset(w->grid,' ',sizeof w->grid); tp(w,"Virú OS - terminal. Escribe 'help'.\n"); term_prompt(w); break;
     case A_SETTINGS: w->w=SBW+622; w->h=560; set_title(w,"Ajustes"); break;
     case A_VIEWER:   w->w=600; w->h=420; set_title(w,"Visor de texto"); break;
     case A_NOTES:    w->w=520; w->h=400; set_title(w,"Notas"); break;
@@ -408,15 +408,15 @@ static void term_cmd(Win *w,char *line){
     else if(!k_strcmp(cmd,"df")){ int f,d2,by; fs_usage(&f,&d2,&by); char b[100]=""; cat_int(b,100,f); cat(b,100," archivos, "); cat_int(b,100,d2); cat(b,100," carpetas, "); cat_int(b,100,by); cat(b,100," bytes\n"); tp(w,b); }
     else if(!k_strcmp(cmd,"instalar-sistema")){
         uint32_t n=0;
-        if(!kng_disk_image||!kng_disk_image(&n)){ tp(w,"Para instalar: arranca desde el USB y elige \"INSTALAR Konigreich OS en el disco duro\".\n"); }
+        if(!kng_disk_image||!kng_disk_image(&n)){ tp(w,"Para instalar: arranca desde el USB y elige \"INSTALAR Virú OS en el disco duro\".\n"); }
         else if(disk_init()){ tp(w,"No se encontro un disco duro (IDE, SATA o NVMe).\n"); }
         else {
             char b[140]="Disco: "; cat(b,140,disk_kind()); cat(b,140," "); cat(b,140,disk_model()); cat(b,140,", "); cat_int(b,140,(int)(disk_sectors()/2048)); cat(b,140," MB\n"); tp(w,b);
-            if(k_strcmp(arg,"SI")){ tp(w,"Se BORRARA todo lo que tenga ese disco y se instalara Konigreich OS.\nPara instalar escribe:   instalar-sistema SI\n"); }
+            if(k_strcmp(arg,"SI")){ tp(w,"Se BORRARA todo lo que tenga ese disco y se instalara Virú OS.\nPara instalar escribe:   instalar-sistema SI\n"); }
             else {
                 tp(w,"Instalando... no apagues la PC (de 1 a 3 minutos).\n"); dirty=1; render();
                 int r=kng_install();
-                if(r==0) tp(w,"LISTO: Konigreich OS quedo instalado en el disco.\nRetira el USB y reinicia (escribe: reiniciar).\n");
+                if(r==0) tp(w,"LISTO: Virú OS quedo instalado en el disco.\nRetira el USB y reinicia (escribe: reiniciar).\n");
                 else { char e2[80]="No se pudo instalar (error "; cat_int(e2,80,r); cat(e2,80,r==-3?": disco demasiado chico)\n":r==-4?": error al escribir el disco)\n":")\n"); tp(w,e2); }
             }
         } }
@@ -523,7 +523,7 @@ static const char *build_search(const char *url,int *len){
     static const struct { const char *u, *t, *kw; } PG[]={
         {"kng://inicio","Inicio","inicio bienvenida enlaces home principal"},
         {"kng://ayuda","Ayuda","ayuda help navegador terminal comandos teclas buscar busqueda"},
-        {"kng://acerca","Acerca de Königreich OS","acerca kernel autor sistema version nick kng"}};
+        {"kng://acerca","Acerca de Virú OS","acerca kernel autor sistema version nick kng"}};
     int any=0;
     for(int i=0;i<3;i++) if(ci_find(PG[i].t,k_strlen(PG[i].t),q)>=0 || ci_find(PG[i].kw,k_strlen(PG[i].kw),q)>=0){
         if(!any){ a_raw("<h2>Paginas del sistema</h2><ul>"); any=1; }
@@ -942,9 +942,9 @@ static const char *NEWN[]={"Nueva carpeta","Nuevo documento.txt","Nueva pagina.h
 static const char *NEWT[]={"","",
     "<!DOCTYPE html>\n<html>\n<head><meta charset=\"utf-8\"><title>Nueva pagina</title></head>\n<body>\n<h1>Hola</h1>\n<p>Escribe aqui.</p>\n</body>\n</html>\n",
     "# Titulo\n\nEscribe aqui.\n",
-    "#!/bin/sh\necho \"Hola desde Konigreich OS\"\n",
-    "print(\"Hola desde Konigreich OS\")\n",
-    "#include <stdio.h>\n\nint main(void){\n    printf(\"Hola desde Konigreich OS\\n\");\n    return 0;\n}\n",
+    "#!/bin/sh\necho \"Hola desde Virú OS\"\n",
+    "print(\"Hola desde Virú OS\")\n",
+    "#include <stdio.h>\n\nint main(void){\n    printf(\"Hola desde Virú OS\\n\");\n    return 0;\n}\n",
     "{\n  \"nombre\": \"valor\"\n}\n",""};
 static FsNode *fm_unz;                                              /* ultima carpeta extraida de un .zip */
 static void fm_do(int act,Win *w,FsNode *dir,FsNode *t){
@@ -1209,7 +1209,7 @@ static void draw_window(int wi,int focused){
     switch(w->type){
     case A_ABOUT:{
         crown(cx+cw/2-60,cy+24,120,0xe9c46a,ACCENT,255);
-        int tw=12*13; text_big(cx+(cw-tw)/2,cy+130,"Königreich OS",C_TXT);
+        int tw=12*13; text_big(cx+(cw-tw)/2,cy+130,"Virú OS",C_TXT);
         { const char *vb="kng-kernel " KNG_VERSION " (" KNG_ARCH ")"; text(cx+(cw-text_w(vb))/2,cy+164,vb,C_DIM); }     /* en dos lineas: en una se salia de la ventana */
         text(cx+(cw-text_w("Sistema operativo propio"))/2,cy+182,"Sistema operativo propio",C_DIM);
         text(cx+(cw-text_w("No es Linux ni usa su codigo."))/2,cy+206,"No es Linux ni usa su codigo.",C_TXT);
@@ -1404,7 +1404,7 @@ static void draw_window(int wi,int focused){
             } else {
                 text(cx+20,oy+42,"En este equipo la resolucion la pone el menu de arranque:",C_DIM);
                 text(cx+20,oy+64,"al encender, entra en \"Resolucion de pantalla\", elige una",C_DIM);
-                text(cx+20,oy+84,"y luego arranca Konigreich OS. Por defecto usa la mayor",C_DIM);
+                text(cx+20,oy+84,"y luego arranca Virú OS. Por defecto usa la mayor",C_DIM);
                 text(cx+20,oy+104,"disponible hasta 1920 x 1080.",C_DIM);
             }
             text_bold(cx+20,oy+196,"Estilo visual",C_TXT);
@@ -1428,7 +1428,7 @@ static void draw_window(int wi,int focused){
                 uint64_t seg[1]={used}; uint32_t col[1]={ACCENT}; stor_bar(cx+20,dy+48,cw-40,22,seg,col,1,cap);
                 if(kngfs_active()){ hsize(used,s1,24); b[0]=0; cat(b,96,"Guardado: "); cat(b,96,s1); cat(b,96,"  (se guarda solo y al apagar)"); text(cx+20,dy+78,b,C_OK);
                     button(cx+20,dy+104,150,28,"Guardar ahora",1); }
-                else { text(cx+20,dy+78,"Este disco aun no guarda datos de Konigreich OS.",C_WARN);
+                else { text(cx+20,dy+78,"Este disco aun no guarda datos de Virú OS.",C_WARN);
                     button(cx+20,dy+104,260,28,fmt_confirm?"Pulsa otra vez: BORRA el disco":"Usar este disco para guardar",fmt_confirm); }
             } else { text(cx+20,dy+24,"No se encontro un disco duro (IDE o SATA).",C_DIM); text(cx+20,dy+44,"Sin disco, lo que hagas se pierde al apagar.",C_WARN); }
             button(cx+cw-170,dy+104,150,28,"Vaciar Papelera",0);
@@ -1450,7 +1450,7 @@ static void draw_window(int wi,int focused){
             text(cx+20,oy+138,"Si dice \"reserva\" o no hay IP, revisa que el cable vaya a un puerto LAN",C_DIM);
             text(cx+20,oy+156,"del router y pulsa \"Volver a conectar\".",C_DIM);
             text_bold(cx+20,oy+196,"Wi-Fi",C_TXT);
-            text(cx+20,oy+220,"Todavia no disponible: Konigreich OS usa la red por cable.",C_DIM);
+            text(cx+20,oy+220,"Todavia no disponible: Virú OS usa la red por cable.",C_DIM);
             text(cx+20,oy+238,"Truco: un repetidor Wi-Fi con puerto de red pasa el Wi-Fi a cable.",C_DIM);
         } else if(set_tab==7){                                             /* Accesibilidad */
             text_bold(cx+20,oy+10,"Ver y usar mejor",C_TXT);
@@ -1647,6 +1647,7 @@ static void render(void){
     int rw=x1-x0, rh=y1-y0;
     clip_base(x0,y0,rw,rh);
     for(int j=y0;j<y1;j++) memcpy(bb+j*gw+x0,wall+j*gw+x0,(size_t)rw*4);
+    if(boot_on){ boot_draw(); goto listo; }                         /* animacion de inicio */
     if(bloqueado){ lock_draw(); ghosts_draw(); goto listo; }
     for(int i=0;i<NDO;i++) if(dobj_vis(i) && rect_hit(dobj[i].x-6,dobj[i].y-6,dobj[i].w+12,dobj[i].h+12,x0,y0,rw,rh)) draw_dobj(&dobj[i]);
     { int top=win_top();
@@ -1680,7 +1681,7 @@ void gui_frame(void){
     { for(int i=0;i<nord;i++){ Win *xw=&wins[order[i]]; if(xw->type==A_XSCR&&(int)(t-xw->xnext)>=0){ xw->xnext=t+3; int ng; uint32_t h=xs_sum(&ng); if(h!=xw->xsum||ng!=xw->xnegro){ xw->xsum=h; xw->xnegro=ng; dmark(xw->x+1,xw->y+TB,xw->w-2,xw->h-TB); } } else if(xw->type==A_PROGS&&(int)(t-xw->xnext)>=0){ xw->xnext=t+100; dwin(xw); } } }       /* la pantalla X se redibuja ~30 veces por segundo */
     { static uint32_t lg, nxt; if((int)(t-nxt)>=0){ nxt=t+40; uint32_t g=fs_gen(); if(g!=lg){ lg=g; dsk_sync(); for(int i=0;i<nord;i++) if(wins[order[i]].type==A_FILES) dwin(&wins[order[i]]); } } }
     { static int pc; int on=w_files_editing(); if(on){ int p=(t/50)&1; if(p!=pc){ pc=p; if(dren>=0){ DObj *o=&dobj[dren]; dmark(o->x-40,o->y+TILE,o->w+80,30); } } } }
-    snake_tick(t); kngfs_tick(); anim_tick(); xw_tick(t);
+    snake_tick(t); kngfs_tick(); anim_tick(); xw_tick(t); boot_tick();
     if(bloqueado){ static int pb; int q=(t/50)&1; if(q!=pb){ pb=q; dirty=1; } if(lk_shake&&t-lk_shake<45) dirty=1; }
     else if(set_tab==4&&cf_sel>=0){ static int pc2; int q=(t/50)&1; if(q!=pc2){ pc2=q; int tp=win_top(); if(tp>=0&&wins[tp].type==A_SETTINGS) dwin(&wins[tp]); } }
     if(dirty||dr1x>dr0x) render();
@@ -1873,6 +1874,7 @@ static void mouse_set(int x,int y,int b){
     int pressed=(b&1)&&!(mb&1), released=!(b&1)&&(mb&1), rpressed=(b&2)&&!(mb&2); int omb=mb;
     if(x!=mx||y!=my) cursor_dirty=1;
     mx=x; my=y; mb=b;
+    if(boot_on){ if(pressed) boot_end(); return; }                     /* un clic salta la animacion de inicio */
     if(bloqueado){ if(pressed) on_press(); return; }                  /* con la sesion bloqueada solo cuenta la pantalla de bloqueo */
     rnd_mix=rnd_mix*31u+(unsigned)(x*131+y);
     { int top=win_top();                                       /* sobre la pantalla X, el raton se le entrega al programa de Linux */
@@ -1948,6 +1950,7 @@ void gui_mouse_event(int dx,int dy,int b){ mouse_set(mx+dx,my+dy,b); }
 
 static void scroll_by(int *s,int d,int max){ *s+=d; if(*s<0) *s=0; if(*s>max) *s=max; { int t=win_top(); if(t>=0) dwin(&wins[t]); else dirty=1; } }
 void gui_key(int c){
+    if(boot_on){ boot_end(); return; }
     if(bloqueado){ lock_key(c); return; }
     if(dren>=0){ if(c=='\n') dren_commit(); else if(c==27){ dren=-1; dirty=1; } else if(c<0x400){ fm_edit_key(c,dren_buf,&dren_len,&dren_all,FS_NAME); DObj *o=&dobj[dren]; dmark(o->x-60,o->y+TILE,o->w+120,30); } return; }
     if(mu_open&&c==27){ mu_open=0; dirty=1; return; }
@@ -2049,6 +2052,7 @@ int gui_init(uint32_t *fb,int w,int h,int pitch_bytes){
     build_wall();
     dobj_init(); mx=w/2; my=h/2; dirty=1; cursor_dirty=1; clk_next=0;
     kproc_done=term_done;
+    boot_on=1; boot_t0=kticks();                                  /* animacion de inicio (Peru) */
     return 0;
 }
 

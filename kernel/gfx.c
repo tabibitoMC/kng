@@ -156,15 +156,35 @@ int text_big(int x,int y,const char *s,uint32_t c){
     return x;
 }
 /* ---- logo: corona de tres puntas con bolitas y base (cuadricula de diseno 180x120) ---- */
-void crown(int x,int y,int w,uint32_t body,uint32_t bar,int a){
-    static const int P[]={10,100, 20,26, 55,66, 90,14, 125,66, 160,26, 170,100};
-    int q[14]; for(int i=0;i<7;i++){ q[2*i]=x+P[2*i]*w/180; q[2*i+1]=y+P[2*i+1]*w/180; }
-    poly(q,7,body,a);
-    circle(x+20*w/180,y+20*w/180,k_max(2,8*w/180),body,a);
-    circle(x+90*w/180,y+9*w/180,k_max(2,9*w/180),body,a);
-    circle(x+160*w/180,y+20*w/180,k_max(2,8*w/180),body,a);
-    rrect(x+10*w/180,y+104*w/180,160*w/180,k_max(3,14*w/180),k_max(2,7*w/180),bar,a);
+/* Logo de Viru OS: el pilco (quetzal crestado, ave de Huanuco) en vuelo, mirando a la derecha. Dibujo propio con
+ * figuras simples en una cuadricula de 600 x 400 escalada al ancho w (alto = w*2/3). flap: -1024 alas abajo .. 1024 arriba.
+ * mono: todo de un solo color (barras oscuras/claras). */
+static void ell(int cx,int cy,int rx,int ry,uint32_t c,int a){
+    static const short CS[16][2]={{1000,0},{924,383},{707,707},{383,924},{0,1000},{-383,924},{-707,707},{-924,383},{-1000,0},{-924,-383},{-707,-707},{-383,-924},{0,-1000},{383,-924},{707,-707},{924,-383}};
+    int q[32]; for(int i=0;i<16;i++){ q[2*i]=cx+CS[i][0]*rx/1000; q[2*i+1]=cy+CS[i][1]*ry/1000; } poly(q,16,c,a);
 }
+void pilco(int x,int y,int w,int flap,int mono,uint32_t mc,int a){
+    #define PX(u) (x+(u)*w/600)
+    #define PY(v) (y+(v)*w/600)
+    #define C(c) (mono?mc:(uint32_t)(c))
+    int ty=200-180*flap/1024, tx=100+20*(1024-(flap<0?-flap:flap))/1024;          /* punta del ala */
+    { int q[]={PX(330),PY(185),PX(270),PY(200),PX(tx+60),PY(ty-10),PX(tx+120),PY(ty+(flap>=0?40:-40))}; poly(q,4,C(0x3fbf74),a*3/4); }   /* ala de atras */
+    { int q[]={PX(200),PY(250),PX(30),PY(330),PX(0),PY(362),PX(50),PY(360),PX(225),PY(290)}; poly(q,5,C(0x1d5e3c),a); }          /* cola larga */
+    { int q[]={PX(215),PY(268),PX(60),PY(375),PX(100),PY(380),PX(245),PY(300)}; poly(q,4,C(0x2f8a55),a); }
+    if(!mono){ int q[]={PX(40),PY(352),PX(10),PY(366),PX(48),PY(364)}; poly(q,3,0xe8f5ec,a); }
+    ell(PX(310),PY(232),11*w/60,7*w/60,C(0x27a05a),a);                                                                       /* cuerpo verde */
+    ell(PX(335),PY(268),17*w/120,9*w/120,C(0xd62839),a);                                                                      /* pecho rojo */
+    ell(PX(420),PY(150),62*w/600,60*w/600,C(0x34b968),a);                                                                     /* cabeza */
+    { int q[]={PX(375),PY(110),PX(405),PY(48),PX(445),PY(60),PX(465),PY(105)}; poly(q,4,C(0x2aa85e),a); }                  /* cresta */
+    { int q[]={PX(470),PY(140),PX(528),PY(162),PX(470),PY(182)}; poly(q,3,C(0xf2c230),a); }                                 /* pico */
+    if(!mono&&w>=24){ circle(PX(445),PY(140),k_max(1,13*w/600),0x0b1a10,a); if(w>=48) circle(PX(449),PY(136),k_max(1,5*w/600),0xffffff,a); }
+    { int q[]={PX(355),PY(180),PX(250),PY(210),PX(tx),PY(ty),PX(tx+80),PY(ty+(flap>=0?30:-30))}; poly(q,4,C(0x1b7a45),a); }  /* ala de adelante */
+    if(!mono&&w>=40){ line(PX(345),PY(185),PX(tx+10),PY(ty+(flap>=0?6:-6)),k_max(1,w/120),0x7fe0a6,a/2); }
+    #undef PX
+    #undef PY
+    #undef C
+}
+void crown(int x,int y,int w,uint32_t body,uint32_t bar,int a){ pilco(x,y,w,1024,body==bar,body,a); }     /* (antes la corona) */
 
 /* ---- para efectos (temas, animaciones) ---- */
 void clip_get(int *x0,int *y0,int *x1,int *y1){ *x0=cx0; *y0=cy0; *x1=cx1; *y1=cy1; }

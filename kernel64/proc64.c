@@ -481,7 +481,7 @@ static int is_pty(int dev); static int pty_events(int dev);
 static void etc_defaults(void){
     FsNode *root=fs_root(), *etc=root?fs_find(root,"etc"):0; if(!etc) return;
     static const struct { const char *n,*d; } L[]={{"hosts","127.0.0.1 localhost\n10.0.2.15 kng\n"},{"hostname","kng\n"},{"passwd","root:x:0:0:root:/root:/bin/sh\nnobody:x:65534:65534:nobody:/:/bin/false\n"},
-        {"group","root:x:0:\nnogroup:x:65534:\n"},{"nsswitch.conf","passwd: files\ngroup: files\nhosts: files dns\n"},{"os-release","NAME=\"Koenigreich OS\"\nID=kng\nPRETTY_NAME=\"Koenigreich OS (kng)\"\n"},{"machine-id","6b6e6700000040008000000000000001\n"}};
+        {"group","root:x:0:\nnogroup:x:65534:\n"},{"nsswitch.conf","passwd: files\ngroup: files\nhosts: files dns\n"},{"os-release","NAME=\"Viru OS\"\nID=kng\nPRETTY_NAME=\"Viru OS (kng)\"\n"},{"machine-id","6b6e6700000040008000000000000001\n"}};
     for(unsigned i=0;i<sizeof L/sizeof *L;i++) if(!fs_find(etc,L[i].n)){ FsNode *n=fs_create(etc,L[i].n,L[i].d,k_strlen(L[i].d)); if(n) n->sys=1; }
 }
 static void refresh_resolv(void){

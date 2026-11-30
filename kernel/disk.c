@@ -304,7 +304,7 @@ int kng_install(void){
         if(disk_write(i,img+(size_t)i*512,(int)c)) return -4;
     }
     uint8_t mbr[512]; memcpy(mbr,img,512);
-    uint8_t *e=mbr+446+16; memset(e,0,16); e[1]=0xFE; e[2]=0xFF; e[3]=0xFF; e[4]=0xDA; e[5]=0xFE; e[6]=0xFF; e[7]=0xFF;   /* particion 2: datos de Konigreich OS */
+    uint8_t *e=mbr+446+16; memset(e,0,16); e[1]=0xFE; e[2]=0xFF; e[3]=0xFF; e[4]=0xDA; e[5]=0xFE; e[6]=0xFF; e[7]=0xFF;   /* particion 2: datos de Viru OS */
     uint32_t sz=total-pstart; e[8]=(uint8_t)pstart; e[9]=(uint8_t)(pstart>>8); e[10]=(uint8_t)(pstart>>16); e[11]=(uint8_t)(pstart>>24);
     e[12]=(uint8_t)sz; e[13]=(uint8_t)(sz>>8); e[14]=(uint8_t)(sz>>16); e[15]=(uint8_t)(sz>>24);
     memset(tmp,0,512); if(disk_write(pstart,tmp,1)) return -4;              /* sin copia vieja de datos en esa zona */

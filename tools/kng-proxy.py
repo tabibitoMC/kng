@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""kng-proxy: puente para que Königreich OS (que solo habla http y HTML sencillo) pueda buscar y leer la web moderna.
+"""kng-proxy: puente para que Virú OS (que solo habla http y HTML sencillo) pueda buscar y leer la web moderna.
 
 Se ejecuta en TU PC (Windows o WSL), no dentro de kng:      python3 tools/kng-proxy.py
 Escucha en el puerto 8080. Desde la maquina virtual (red NAT) el PC anfitrion es 10.0.2.2.

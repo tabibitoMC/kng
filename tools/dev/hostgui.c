@@ -14,7 +14,7 @@ void (*kcon_hook)(char);
 static void out(const char *s){ while(*s){ if(kcon_hook) kcon_hook(*s); s++; } }
 void kprintf(const char *f,...){ (void)f; }
 void kshell_exec(char *l){
-    if(!strcmp(l,"info")) out("kng-kernel 0.5 (i386, Multiboot)\nParte de Königreich OS.\n");
+    if(!strcmp(l,"info")) out("kng-kernel 0.5 (i386, Multiboot)\nParte de Virú OS.\n");
     else if(!strcmp(l,"uptime")) out("12.3 s\n");
     else { out("comando desconocido: "); out(l); out(" (prueba 'help')\n"); }
 }
@@ -72,6 +72,9 @@ static void closeall(void){ for(int k=0;k<14;k++){ int top=win_top(); if(top<0) 
 int main(void){
     fb=calloc(W*H,4);
     if(gui_init(fb,W,H,W*4)){ puts("gui_init fallo"); return 1; }
+    /* animacion de inicio */
+    { const int TS[5]={40,170,300,400,500}; for(int i=0;i<5;i++){ char n[32]; T=boot_t0+TS[i]; dirty=1; snprintf(n,sizeof n,"00_inicio_%d",i); shot(n); }
+      T=boot_t0+600; gui_frame(); if(boot_on){ puts("FALLO la animacion de inicio no termina"); return 1; } T+=60; gui_frame(); puts("INICIO OK"); }
     shot("01_escritorio");
     dock(2); T+=100;                       /* Archivos */
     dclick(170,160); shot("02_archivos");

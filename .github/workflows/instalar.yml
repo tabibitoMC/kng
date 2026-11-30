@@ -25,7 +25,7 @@ jobs:
           esac
           M="-monitor unix:/tmp/qmon.sock,server,nowait -vga std -display none -serial stdio -m 3G $D"
           echo "=== 1) arrancar el USB (CD) en modo instalador e instalar ==="
-          KNG_PROMPT='> ' QMON=/tmp/qmon.sock timeout 1500 python3 tools/ci_drive.py tools/ci/instalar1.txt i1.log -- qemu-system-x86_64 $M -cdrom out/KonigreichOS-kng.iso -boot order=dc || true
+          KNG_PROMPT='> ' QMON=/tmp/qmon.sock timeout 1500 python3 tools/ci_drive.py tools/ci/instalar1.txt i1.log -- qemu-system-x86_64 $M -cdrom out/ViruOS.iso -boot order=dc || true
           echo "=== 2) arrancar SOLO desde el disco (BIOS) ==="
           KNG_INICIO='Iniciando escritorio' KNG_PROMPT='> ' QMON=/tmp/qmon.sock timeout 600 python3 tools/ci_drive.py tools/ci/instalar2.txt i2.log -- qemu-system-x86_64 $M || true
           echo "=== 3) arrancar SOLO desde el disco (UEFI) ==="

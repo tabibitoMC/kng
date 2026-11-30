@@ -212,7 +212,7 @@ static void draw_topbar(void){
     if(ESTILO==0){                                                /* Aero: vidrio azul con brillo */
         for(int j=0;j<BARH;j++) fill(0,j,gw,1,mix(0x9bd8ff,0x1f6fc4,j*255/BARH),165);
         fill(0,0,gw,BARH/2,0xffffff,38); fill(0,0,gw,1,0xffffff,120); fill(0,BARH-1,gw,1,0x0b3a6e,170);
-        crown(12,6,22,0xffe08a,ACCENT,255); text(41,7,"Königreich OS",0x0b2e55); text(40,6,"Königreich OS",0xffffff);
+        crown(12,6,22,0xffe08a,ACCENT,255); text(41,7,"Virú OS",0x0b2e55); text(40,6,"Virú OS",0xffffff);
         text_bold((gw-text_w(t))/2+1,7,t,0x0b2e55); text_bold((gw-text_w(t))/2,6,t,0xffffff);
         tray_draw(gw-12,BARH/2,0xeaf6ff);
     } else {                                                      /* Mac: barra de menus translucida, nombre del programa activo */
@@ -594,6 +594,47 @@ static void win_minimize(int wi){                                  /* minimizar:
     order[0]=wi; dirty=1;
 }
 
+/* ---------------- animacion de inicio: amanecer en los Andes y el pilco volando ---------------- */
+#define BOOT_DUR 520
+static int boot_on; static uint32_t boot_t0;
+static int ridge(int x,int k){                                      /* cordillera: picos afilados (valor 0..1024) */
+    int W=k_max(gw,1);
+    int v=iabs(isin(x*256/(W*3/4)+k*37))*60/100+iabs(isin(x*256/(W/3)+k*91))*28/100+iabs(isin(x*256/(W/9)+k*13))*12/100;
+    return v;
+}
+static void boot_draw(void){
+    int t=(int)(kticks()-boot_t0); if(t<0) t=0;
+    int e=ease_out(k_min(256,t*256/340)), hz=gh*70/100;
+    for(int j=0;j<gh;j+=2){ int k=k_min(255,j*255/hz);                                  /* cielo: de noche a amanecer */
+        uint32_t top=mix(0x060d24,0x2f6fd0,e*255/256), low=mix(0x2a1445,0xff9a5a,e*255/256); fill(0,j,gw,2,mix(top,low,k),255); }
+    int R=gh/13, sx=gw*78/100, sy=hz+R*2-(gh*60/100)*e/256;                             /* el sol (Inti) sale detras de los cerros */
+    circle(sx,sy,R*4,0xffc56b,12); circle(sx,sy,R*3,0xffd38a,20); circle(sx,sy,R*2,0xffe0a8,34);
+    for(int i=0;i<16;i++){ int a=i*16+t/2, c=icos(a), sn=isin(a); line(sx+sn*R*13/10/1024,sy-c*R*13/10/1024,sx+sn*R*(i&1?17:21)/10/1024,sy-c*R*(i&1?17:21)/10/1024,k_max(2,R/14),0xffe7b0,150); }
+    circle(sx,sy,R,0xffd257,255); circle(sx,sy,R*8/10,0xffe07a,255);
+    static const uint32_t MF[3]={0x6f5a9a,0x3b2a5e,0x140d24}, MD[3]={0xc79bb8,0x5b3f6e,0x1d1430};
+    static const int MB[3]={15,7,-3}, MA[3]={17,12,8};
+    for(int l=0;l<3;l++){ uint32_t c=mix(MF[l],MD[l],e*255/256); int base=hz-gh*MB[l]/100, amp=gh*MA[l]/100;   /* tres capas de cordillera */
+        for(int x=0;x<gw;x+=2){ int r=ridge(x,l*3+1), y=base-amp*r/1024; fill(x,y,2,gh-y,c,255);
+            if(l==0&&r>760) fill(x,y,2,amp*(r-760)/1600,0xf4f6ff,190); } }                 /* nieve en las cumbres */
+    int bw=gh/5, bx, by, flap;                                                             /* el pilco */
+    if(t<300){ bx=-bw+(gw*45/100+bw)*t/300; by=gh*30/100+isin(t*5)*gh/40/1024; flap=isin(t*256/20); }
+    else { int g=ease_out(k_min(256,(t-300)*256/90)); int x0=-bw+(gw*45/100+bw), y0=gh*30/100+isin(300*5)*gh/40/1024;
+        bx=x0+((gw-bw)/2-x0)*g/256; by=y0+(gh*18/100-y0)*g/256; flap=isin(300*256/20)+(1024-isin(300*256/20))*g/256; }
+    pilco(bx+bw/30,by+bw/22,bw,flap,1,0x000000,60); pilco(bx,by,bw,flap,0,0,255);
+    if(t>330){ int up=k_max(0,40-(t-330)/2), H=gh/9; const char *T="Virú OS";              /* el nombre */
+        int tx=(gw-text_scaled_w(T,H))/2, ty=gh*44/100+up;
+        text_scaled(tx+3,ty+3,T,0x1a0a20,H); text_scaled(tx,ty,T,0xffffff,H);
+        int fy=ty+H+14, fw=36; fill(gw/2-fw*3/2,fy,fw,8,0xd91023,255); fill(gw/2-fw/2,fy,fw,8,0xffffff,255); fill(gw/2+fw/2,fy,fw,8,0xd91023,255);   /* rojo y blanco */
+        if(t>380){ const char *S="Hecho con orgullo en el Perú"; text_bold((gw-text_w(S))/2+1,fy+25,S,0x1a0a20); text_bold((gw-text_w(S))/2,fy+24,S,0xfff3e0); } }
+    for(int i=0;i<3;i++){ int ph=isin(t*6-i*40); circle(gw/2-24+i*24,gh-50,5,0xffffff,ph>0?90+ph*150/1024:60); }   /* cargando */
+}
+static void boot_end(void){
+    if(!boot_on) return;
+    ghost_new(0,0,gw,gh,0,0,gw,gh,255,0,45,0);
+    boot_on=0; dirty=1;
+}
+static void boot_tick(void){ if(!boot_on) return; dirty=1; if((int)(kticks()-boot_t0)>=BOOT_DUR) boot_end(); }
+
 /* ---------------- tarjetas para elegir el tema (Ajustes > Pantalla) ---------------- */
 static void tema_card(int i,int x,int y,int sel){
     const Tema *T=&TEMAS[i]; int W=180, H=104;
@@ -685,7 +726,7 @@ static void cuenta_draw(int cx,int oy,int cw){
     (void)cw;
     text_bold(cx+20,oy+12,"Inicio de sesion",C_TXT);
     if(!cu_user[0]){
-        text(cx+20,oy+38,"Ahora Konigreich OS entra directo al encender, sin pedir nada.",C_DIM);
+        text(cx+20,oy+38,"Ahora Virú OS entra directo al encender, sin pedir nada.",C_DIM);
         text(cx+20,oy+58,"Crea un usuario para que pida contrasena al encender.",C_DIM);
         text(cx+20,oy+92,"Usuario",C_TXT); campo_draw(cx+20,oy+112,280,&cf[0],cf_sel==0,0,"nombre (letras y numeros)");
         text(cx+20,oy+154,"Contrasena",C_TXT); campo_draw(cx+20,oy+174,280,&cf[1],cf_sel==1,1,"contrasena");
@@ -749,7 +790,7 @@ static void lock_draw(void){
     char t[16]; clock_str(t);
     int H=gh/7; if(H>120) H=120; if(H<48) H=48;
     text_scaled((gw-text_scaled_w(t,H))/2+2,gh*14/100+3,t,0x000000,H); text_scaled((gw-text_scaled_w(t,H))/2,gh*14/100,t,0xffffff,H);
-    text((gw-text_w("Königreich OS"))/2,gh*14/100+H+10,"Königreich OS",0xdde3f0);
+    text((gw-text_w("Virú OS"))/2,gh*14/100+H+10,"Virú OS",0xdde3f0);
     int fx,fy; lock_geom(&fx,&fy);
     int ay=fy-130; circle(gw/2,ay+44,48,0xffffff,60); circle(gw/2,ay+44,44,ACCENT,255);
     { char in[3]={cu_user[0]>='a'&&cu_user[0]<='z'?(char)(cu_user[0]-32):cu_user[0],0}; text_scaled(gw/2-14,ay+44-28,in,0xffffff,56); }
