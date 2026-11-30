@@ -3,6 +3,8 @@
 #include "gui.h"
 #include "kbd.h"
 #include "gfx.h"
+#include "iconos_temas.h"                                         /* iconos del dock de cada estilo (Oxygen, Fluent Emoji, WhiteSur) */
+#include "zip.h"
 #include "fs.h"
 #include "html.h"
 #include "net.h"
@@ -43,7 +45,7 @@ typedef struct {
 } Win;
 
 void kserial_puts(const char *s);
-static Win wins[MAXW];
+static Win *wins;                                                  /* MAXW ventanas; se reservan en gui_init (no ocupan la imagen del kernel) */
 static void chrome_draw(Win *w,int f); static void chrome_title(Win *w,int f); static void tema_card(int i,int x,int y,int sel);
 static void cuenta_draw(int cx,int oy,int cw); static void cuenta_click(int lx,int y); static int cuenta_key(int c);
 static void tema_aplicar(int t,int guardar); static void dmark_bars(void); static void dmark_dock(void);
@@ -95,6 +97,15 @@ static int anim_on=1, transp_on=1, lupa_on=1, widgets_on=1, iconos_on=1, cursor_
 #define C_PANEL (TM->panel)
 #define C_OK (TM->claro?0x1a7f37:0x7ee787)
 #define C_WARN (TM->claro?0xb35900:0xffb86b)
+static uint32_t *ico_buf; static int ico_tema=-1;
+static const uint32_t *ico_get(int i){                                /* icono i (1..9) del estilo actual, o 0 si no se pudo */
+    if(i<1||i>9) return 0;
+    if(ico_tema!=tema){ if(!ico_buf) ico_buf=kmalloc((size_t)9*ICO_S*ICO_S*4);
+        if(!ico_buf) return 0;
+        if(kng_inflate(ICO_Z[tema],ICO_ZN[tema],(uint8_t*)ico_buf,9*ICO_S*ICO_S*4)!=9*ICO_S*ICO_S*4){ return 0; }
+        ico_tema=tema; }
+    return ico_buf+(i-1)*ICO_S*ICO_S;
+}
 
 void gui_force_redraw(void){ dirty=1; }
 
@@ -1510,6 +1521,7 @@ static void dock_geom(int *bx,int *by,int *bw,int *bh);
 static const int DOCK_APP[NDOCK]={A_ABOUT,A_BROWSER,A_FILES,A_TERM,A_NOTES,A_CALC,A_SNAKE,A_SETTINGS,A_MONITOR,A_PROGS};
 static const char *DOCK_LBL[NDOCK]={"Inicio","Navegador","Archivos","Terminal","Notas","Calculadora","Snake","Ajustes","Monitor","Programas"};
 static void draw_icon(int i,int x,int y){
+    { const uint32_t *ic=ico_get(i); if(ic){ blit_pm_scaled(x,y,TILE,TILE,ic,ICO_S,ICO_S,255); return; } }   /* iconos del estilo (tools/iconos) */
     if(ESTILO==0&&i==0){ int ox=x+TILE/2, oy=y+TILE/2;                                                     /* Aero: boton de inicio redondo (orbe) */
         circle(ox,oy,25,0xffffff,150); circle(ox,oy,24,0x07306a,255);
         for(int k=0;k<10;k++) circle(ox,oy+10-k,14-k,mix(0x30d0ff,0x0b4a9a,k*25),110);
@@ -2074,6 +2086,7 @@ int gui_init(uint32_t *fb,int w,int h,int pitch_bytes){
     if(gfx_init(fb,w,h,pitch_bytes)) return -1;
     fb_front=fb; fb_bpp0=pitch_bytes>=w*4?32:24;
     wall=kmalloc((size_t)w*h*4); if(!wall) return -1;
+    if(!wins){ wins=kmalloc(sizeof(Win)*MAXW); if(!wins) return -1; memset(wins,0,sizeof(Win)*MAXW); }
     if(!fs_root()){ fs_init(); }
     build_wall();
     dobj_init(); mx=w/2; my=h/2; dirty=1; cursor_dirty=1; clk_next=0;

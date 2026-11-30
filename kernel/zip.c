@@ -190,6 +190,7 @@ static FsNode *mkpath(FsNode *base,const char *path,int upto_last){    /* crea l
         if(!*s) return d;
     }
 }
+int kng_inflate(const uint8_t *in,int n,uint8_t *out,int outmax){ return inflate_raw(in,n,out,outmax); }   /* deflate sin cabecera */
 int zip_extract(FsNode *zf,FsNode *dest){
     if(!zf||zf->dir||!dest||zf->size<22) return -1;
     const uint8_t *p=(const uint8_t*)zf->data; int n=zf->size, e=-1;

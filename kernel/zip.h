@@ -6,4 +6,5 @@
 FsNode *zip_create(FsNode *src, FsNode *dir, const char *name);
 /* Extrae el .zip 'zf' dentro de la carpeta 'dest'. Devuelve cuantos archivos extrajo, o -1 si el archivo no es un zip valido. */
 int zip_extract(FsNode *zf, FsNode *dest);
+int kng_inflate(const uint8_t *in,int n,uint8_t *out,int outmax);   /* descomprime deflate (sin cabecera); devuelve bytes o -1 */
 #endif

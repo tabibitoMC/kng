@@ -98,3 +98,7 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
   Red (estado, volver a conectar, probar), Almacenamiento, Cuenta, Accesibilidad (cursor grande, reducir movimiento,
   24 h, menos transparencia), Sistema (+ buscar actualizaciones). Se guardan en kng.cfg (anim, transp, lupa, widgets,
   iconos, cursor). Menu de apagado en la barra; apagado ACPI real (kernel64).
+- (5) Iconos del dock por estilo, de colecciones libres (tools/iconos/CREDITOS.md): Aero = Oxygen (LGPL-3), Windows 11 =
+  Fluent Emoji 3D (MIT), Mac = WhiteSur (GPL-3) + Fluent Emoji en cuadro redondeado. `gen_iconos.py` -> kernel/iconos_temas.h
+  (deflate); gui.c los descomprime con `kng_inflate` (zip.c) al cambiar de estilo. `wins` ahora se reserva con kmalloc
+  (el kernel64 debe terminar antes de 4 MB).

@@ -112,6 +112,7 @@ static void icon_cache_build(void){
     clip_base(X0,Y0,X1-X0,Y1-Y0); icache_ok=1;
 }
 static void icon_at(int i,int x,int y,int s,int a){
+    { const uint32_t *ic=ico_get(i); if(ic){ blit_pm_scaled(x,y,s,s,ic,ICO_S,ICO_S,a); return; } }   /* nitido aunque la lupa lo agrande */
     if(icache_ok&&icache[i]) blit_pm_scaled(x,y,s,s,icache[i],TILE,TILE,a);
     else if(s==TILE) draw_icon(i,x,y);
 }
