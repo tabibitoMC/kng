@@ -9,3 +9,5 @@ int  hda_cmd(char *l);                       /* comandos de la terminal: sonido,
 int  hda_volume(void);                       /* 0..100 */
 void hda_set_volume(int v);
 const char *hda_desc(void);
+void hda_chime(int kind);                    /* 0 encender, 1 entrar, 2 apagar (sin bloquear) */
+int  hda_chime_busy(void);

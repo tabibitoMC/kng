@@ -14,7 +14,7 @@
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64;
 
 #ifdef HOSTNET
-int hda_init(void){ return -1; } int hda_ready(void){ return 0; } int hda_write(const uint8_t *p,int n){ (void)p; return n; } void hda_poll(void){}
+int hda_init(void){ return -1; } int hda_ready(void){ return 0; } void hda_chime(int k){ (void)k; } int hda_chime_busy(void){ return 0; } int hda_write(const uint8_t *p,int n){ (void)p; return n; } void hda_poll(void){}
 int hda_cmd(char *l){ (void)l; return 0; } int hda_volume(void){ return 80; } void hda_set_volume(int v){ (void)v; } const char *hda_desc(void){ return "sin tarjeta de sonido"; }
 #else
 static inline void o32(u16 p,u32 v){ __asm__ volatile("outl %0,%1"::"a"(v),"Nd"(p)); }
@@ -219,13 +219,24 @@ const char *hda_desc(void){ return h_info[0]?h_info:"Sonido sin iniciar"; }
 int hda_volume(void){ return h_vol; }
 void hda_set_volume(int v){ h_vol=v<0?0:v>100?100:v; }
 
+static void chime_pump(void);
 void hda_poll(void){
     if(!h_ok) return;
     u32 lp=r32(sd+4); if(lp>=RING) return;
-    u32 d=(lp+RING-h_last)%RING; if(!d) return;
-    u64 old=h_rd; h_rd+=d; h_last=lp;
-    u64 z0=old; if(h_wr>RING&&h_wr-RING>z0) z0=h_wr-RING;             /* lo que ya sono y no fue reescrito: silencio */
-    for(u64 q=z0;q<h_rd;){ u32 o=(u32)(q%RING), c=(u32)(h_rd-q); if(c>RING-o) c=RING-o; memset(ring+o,0,c); q+=c; }
+    u32 d=(lp+RING-h_last)%RING;
+    if(d){
+        u64 old=h_rd; h_rd+=d; h_last=lp;
+        u64 z0=old; if(h_wr>RING&&h_wr-RING>z0) z0=h_wr-RING;         /* lo que ya sono y no fue reescrito: silencio */
+        for(u64 q=z0;q<h_rd;){ u32 o=(u32)(q%RING), c=(u32)(h_rd-q); if(c>RING-o) c=RING-o; memset(ring+o,0,c); q+=c; } }
+    chime_pump();
+}
+static int ring_put(const uint8_t *pcm,int n){
+    if(h_wr<h_rd+256) h_wr=h_rd+LEAD;                                 /* empezando o se quedo sin datos: un poco por delante */
+    u64 fill=h_wr-h_rd; if(fill>=MAXFILL) return 0;
+    int k=(int)(MAXFILL-fill); if(k>n) k=n; k&=~3;
+    int v=h_vol*h_vol*256/10000;                                      /* volumen con curva (se oye mas parejo) */
+    for(int i=0;i<k;i+=2){ int s=(int16_t)(pcm[i]|(pcm[i+1]<<8)); s=s*v/256; u32 o=(u32)((h_wr+(u64)i)%RING); ring[o]=(u8)s; ring[o+1]=(u8)(s>>8); }
+    h_wr+=(u64)k; return k;
 }
 int hda_write(const uint8_t *pcm,int n){
     n&=~3; if(n<=0) return 0;
@@ -234,12 +245,32 @@ int hda_write(const uint8_t *pcm,int n){
         if(v_wr<rd) v_wr=rd;
         u64 room=rd+MAXFILL>v_wr?rd+MAXFILL-v_wr:0; if((u64)n>room) n=(int)room&~3; v_wr+=(u64)n; return n; }
     hda_poll();
-    if(h_wr<h_rd+256) h_wr=h_rd+LEAD;                                 /* empezando o se quedo sin datos: un poco por delante */
-    u64 fill=h_wr-h_rd; if(fill>=MAXFILL) return 0;
-    int k=(int)(MAXFILL-fill); if(k>n) k=n; k&=~3;
-    int v=h_vol*h_vol*256/10000;                                      /* volumen con curva (se oye mas parejo) */
-    for(int i=0;i<k;i+=2){ int s=(int16_t)(pcm[i]|(pcm[i+1]<<8)); s=s*v/256; u32 o=(u32)((h_wr+(u64)i)%RING); ring[o]=(u8)s; ring[o+1]=(u8)(s>>8); }
-    h_wr+=(u64)k; return k;
+    return ring_put(pcm,n);
+}
+
+/* ---------- melodias del sistema (encender, entrar, apagar): notas tipo quena, se generan de a poco en hda_poll ---------- */
+static const int16_t SIN64[64]={0,803,1598,2378,3135,3861,4551,5196,5792,6332,6811,7224,7567,7838,8034,8152,8191,8152,8034,7838,7567,7224,6811,6332,5792,5196,4551,3861,3135,2378,1598,803,0,-803,-1598,-2378,-3135,-3861,-4551,-5196,-5792,-6332,-6811,-7224,-7567,-7838,-8034,-8152,-8191,-8152,-8034,-7838,-7567,-7224,-6811,-6332,-5792,-5196,-4551,-3861,-3135,-2378,-1598,-803};
+static const short CH_HZ[3][6]={{659,784,880,988,1175,0},{784,1047,0},{1175,988,880,784,659,0}};    /* pentatonica andina */
+static const short CH_MS[3][6]={{140,140,140,160,520,0},{130,420,0},{150,150,150,170,560,0}};
+static int ch_k=-1, ch_i, ch_pos; static u32 ch_ph;
+void hda_chime(int kind){ if(!h_ok||kind<0||kind>2) return; ch_k=kind; ch_i=0; ch_pos=0; ch_ph=0; hda_poll(); }
+int hda_chime_busy(void){ return ch_k>=0; }
+static void chime_pump(void){
+    static int busy; if(ch_k<0||busy) return;
+    busy=1;
+    u8 b[2048];
+    for(int guard=0;guard<16&&ch_k>=0;guard++){
+        int hz=CH_HZ[ch_k][ch_i]; if(!hz){ ch_k=-1; break; }
+        int len=48*CH_MS[ch_k][ch_i], n=0; u32 inc=(u32)hz*64u*65536u/48000u;
+        while(n<(int)sizeof b&&ch_pos<len){
+            int env=ch_pos<480?ch_pos*256/480:(len-ch_pos)*256/(len-480+1);          /* ataque corto y caida suave */
+            int v=(SIN64[(ch_ph>>16)&63]+SIN64[(ch_ph>>15)&63]/4)*env/256/2; ch_ph+=inc;
+            b[n]=(u8)v; b[n+1]=(u8)(v>>8); b[n+2]=(u8)v; b[n+3]=(u8)(v>>8); n+=4; ch_pos++; }
+        int k=ring_put(b,n);
+        if(k<n){ ch_pos-=(n-k)/4; ch_ph-=inc*(u32)((n-k)/4); break; }                  /* sin espacio: sigue en la proxima vuelta */
+        if(ch_pos>=len){ ch_i++; ch_pos=0; }
+    }
+    busy=0;
 }
 
 /* ---------- terminal ---------- */

@@ -87,6 +87,13 @@ static void ajustes_guardados(void){                               /* tema, acen
     if(cfg_get("widgets",v,sizeof v)) widgets_on=v[0]!='0';
     if(cfg_get("iconos",v,sizeof v)) iconos_on=v[0]!='0';
     if(cfg_get("cursor",v,sizeof v)) cursor_big=v[0]=='1';
+    { int x; if(cfg_get("tz",v,sizeof v)){ int sg=v[0]=='-'; x=0; for(char *q=v+sg;*q>='0'&&*q<='9';q++) x=x*10+(*q-'0'); if(x<=14) tz=sg?-x:x; } }
+    { int x; if(cfg_get("hadj",v,sizeof v)){ int sg=v[0]=='-'; x=0; for(char *q=v+sg;*q>='0'&&*q<='9';q++) x=x*10+(*q-'0'); if(x<1440) clk_adj=sg?-x:x; } }
+    if(cfg_get("h24",v,sizeof v)) show24=v[0]!='0';
+    if(cfg_get("snds",v,sizeof v)) snd_sys=v[0]!='0';
+    if(cfg_get("anim_ini",v,sizeof v)) anim_boot=v[0]!='0';
+    if(cfg_get("anim_apag",v,sizeof v)) anim_off=v[0]!='0';
+    clk_next=0;
     if(cfg_get("volumen",v,sizeof v)){ int x=0; for(char *q=v;*q>='0'&&*q<='9';q++) x=x*10+(*q-'0'); hda_set_volume(x); }
     if(cfg_get("barra",v,sizeof v)&&v[0]>='0'&&v[0]<='3') dock_pos=v[0]-'0';
     if(cfg_get("idioma",v,sizeof v)&&v[0]>='0'&&v[0]<'0'+NIDIOMAS) idioma=v[0]-'0';
@@ -337,9 +344,9 @@ static void aero_clock(int cx,int cy,int R){
 /* ---------------- Ajustes: menu lateral con iconos ---------------- */
 static void set_icon(int i,int x,int y,int sel){                     /* 20x20 */
     uint32_t c = ESTILO==1 ? (sel?ACCENT:0xd0d0d0) : 0xffffff;
-    if(ESTILO==2){ static const uint32_t MC[8]={0x8e8e93,0x0a84ff,0x30d158,0x5e5ce6,0xff9f0a,0x64d2ff,0x0a84ff,0x34c759};   /* Mac: cuadritos de color */
+    if(ESTILO==2){ static const uint32_t MC[NSET]={0x8e8e93,0x0a84ff,0x30d158,0x5e5ce6,0xff9f0a,0x64d2ff,0x0a84ff,0x34c759,0xff9500,0xff375f,0xbf5af2};   /* Mac: cuadritos de color */
         rrect(x,y,20,20,5,MC[i],255); c=0xffffff; }
-    else if(ESTILO==0){ static const uint32_t AC[8]={0x6fb5e8,0x3fa3ff,0x47c46a,0x8a7cf0,0xf0a63c,0x38c8d8,0x3f8fe8,0x4cc070};
+    else if(ESTILO==0){ static const uint32_t AC[NSET]={0x6fb5e8,0x3fa3ff,0x47c46a,0x8a7cf0,0xf0a63c,0x38c8d8,0x3f8fe8,0x4cc070,0xf09a3c,0xe85a7a,0xa070e8};
         rrect_grad(x,y,20,20,5,mix(AC[i],0xffffff,90),AC[i],255); clip_set(x,y,20,9); rrect(x,y,20,20,5,0xffffff,70); clip_reset(); c=0xffffff; }
     int cx=x+10, cy=y+10;
     switch(i){
@@ -349,13 +356,18 @@ static void set_icon(int i,int x,int y,int sel){                     /* 20x20 */
     case 3: circle(cx,cy,7,c,255); circle(cx,cy,5,ESTILO==1?0x1a1a1a:0x000000,ESTILO==1?255:90); fill(cx-1,cy-1,2,5,c,255); fill(cx-1,cy-4,2,2,c,255); break;                    /* informacion */
     case 4: circle(cx,cy-3,3,c,255); rrect(cx-6,cy+2,12,6,3,c,255); break;
     case 5: rrect(x+2,y+3,16,12,2,c,255); rrect(x+4,y+5,5,4,1,ESTILO==1?0x1a1a1a:0x000000,90); rrect(x+11,y+5,5,4,1,ESTILO==1?0x1a1a1a:0x000000,90); fill(x+6,y+16,8,2,c,255); break; /* escritorio */
-    case 6: for(int b=0;b<4;b++) fill(x+3+b*4,y+16-(b+1)*3,3,(b+1)*3+1,c,255); break;                                                                                     /* red */
+    case 6: for(int b=0;b<4;b++) fill(x+3+b*4,y+16-(b+1)*3,3,(b+1)*3+1,c,255); break;
+    case 8: circle(cx,cy,8,c,255); circle(cx,cy,6,ESTILO==1?0x1a1a1a:0x000000,ESTILO==1?255:90); line(cx,cy,cx,cy-4,2,c,255); line(cx,cy,cx+3,cy+2,2,c,255); break;                 /* reloj */
+    case 9: fill(x+3,y+7,4,6,c,255); for(int k=0;k<6;k++) fill(x+7+k/2,y+7-k,1,6+2*k,c,255); circle(x+15,cy,1,c,200); line(x+15,y+5,x+17,y+3,1,c,200); line(x+15,y+15,x+17,y+17,1,c,200); break;  /* parlante */
+    case 10: circle(cx,cy+1,7,c,255); circle(cx,cy+1,5,ESTILO==1?0x1a1a1a:0x000000,ESTILO==1?255:200); fill(cx-3,y+1,6,7,ESTILO==1?0x1a1a1a:0x000000,ESTILO==1?255:200); fill(cx-1,y+2,2,8,c,255); break;   /* encendido */                                                                                     /* red */
     default: circle(cx,cy-5,2,c,255); line(cx-6,cy-1,cx+6,cy-1,2,c,255); line(cx,cy-1,cx,cy+4,2,c,255); line(cx,cy+4,cx-4,cy+9,2,c,255); line(cx,cy+4,cx+4,cy+9,2,c,255); break;   /* accesibilidad */                                                                                                 /* persona */
     }
 }
-static const char *SET_TT[8]={"General","Pantalla","Almacenamiento","Sistema","Cuenta","Escritorio","Red","Accesibilidad"};
-static const int SET_ORD[8]={0,1,5,6,2,4,7,3};                         /* orden en el menu lateral */
-static int set_item_at(int ly){ if(ly<86) return -1; int i=(ly-86)/40; return i<8?SET_ORD[i]:-1; }
+#define SY0 80                                                       /* menu lateral: primera fila y alto de cada una */
+#define SROW 35
+static const char *SET_TT[NSET]={"General","Pantalla","Almacenamiento","Sistema","Cuenta","Escritorio","Red","Accesibilidad","Fecha y hora","Sonido","Inicio y apagado"};
+static const int SET_ORD[NSET]={0,1,5,6,9,8,10,2,4,7,3};              /* orden en el menu lateral */
+static int set_item_at(int ly){ if(ly<SY0) return -1; int i=(ly-SY0)/SROW; return i<NSET?SET_ORD[i]:-1; }
 static void cfg_bool(const char *k,int v){ cfg_set(k,v?"1":"0"); }
 static void toggle_row(int cx,int y,int cw,const char *l,const char *d,int on){      /* interruptor con titulo y descripcion */
     text(cx+20,y+2,l,C_TXT); text(cx+20,y+20,d,C_DIM);
@@ -375,16 +387,16 @@ static void set_sidebar(int cx,int cy,int ch){
     const char *un=cu_user[0]?cu_user:"Usuario local";                   /* arriba: la cuenta */
     circle(cx+30,cy+40,18,ACCENT,255); { char in[2]={un[0]>='a'&&un[0]<='z'?(char)(un[0]-32):un[0],0}; text_bold(cx+26,cy+32,in,0xffffff); }
     { char nb[16]; k_strcpy(nb,un,sizeof nb); text_bold(cx+56,cy+26,nb,0xffffff); } text(cx+56,cy+44,cu_user[0]?"con contrasena":"sin contrasena",ESTILO==0?0xd6ecff:C_DIM);
-    for(int k=0;k<8;k++){ int i=SET_ORD[k], y=cy+86+k*40, sel=i==set_tab;
+    for(int k=0;k<NSET;k++){ int i=SET_ORD[k], y=cy+SY0+k*SROW, sel=i==set_tab;
         if(sel){
-            if(ESTILO==2) rrect(cx+8,y+2,SBW-16,34,7,ACCENT,255);
-            else if(ESTILO==1){ rrect(cx+6,y+2,SBW-12,34,5,0xffffff,18); rrect(cx+6,y+11,3,16,1,ACCENT,255); }
-            else { rrect(cx+6,y+2,SBW-12,34,7,0xffffff,190); rrect_grad(cx+7,y+3,SBW-14,32,6,0xe6f6ff,0x8ccdf6,255); clip_set(cx+6,y+2,SBW-12,17); rrect(cx+7,y+3,SBW-14,32,6,0xffffff,90); clip_set(X0,Y0,X1-X0,Y1-Y0); }
+            if(ESTILO==2) rrect(cx+8,y+1,SBW-16,32,7,ACCENT,255);
+            else if(ESTILO==1){ rrect(cx+6,y+1,SBW-12,32,5,0xffffff,18); rrect(cx+6,y+9,3,16,1,ACCENT,255); }
+            else { rrect(cx+6,y+1,SBW-12,32,7,0xffffff,190); rrect_grad(cx+7,y+2,SBW-14,30,6,0xe6f6ff,0x8ccdf6,255); clip_set(cx+6,y+1,SBW-12,16); rrect(cx+7,y+2,SBW-14,30,6,0xffffff,90); clip_set(X0,Y0,X1-X0,Y1-Y0); }
         }
-        set_icon(i,cx+18,y+9,sel);
+        set_icon(i,cx+18,y+7,sel);
         uint32_t tc=ESTILO==0?(sel?0x0a2e55:0xffffff):(ESTILO==2&&sel?0xffffff:C_TXT);
-        if(ESTILO==0&&!sel) text(cx+49,y+12,SET_TT[i],0x0a2e55);
-        text(cx+48,y+11,SET_TT[i],tc);
+        if(ESTILO==0&&!sel) text(cx+49,y+10,SET_TT[i],0x0a2e55);
+        text(cx+48,y+9,SET_TT[i],tc);
     }
 }
 
@@ -475,8 +487,8 @@ static int pw_click(void){                                            /* 1 si el
     int a=pw_act(i);
     if(a==0) open_app(A_SETTINGS);
     else if(a==1) bloquear();
-    else if(a==2){ if(kngfs_active()) (void)kngfs_save(); kreboot(); }
-    else khalt();
+    else if(a==2) apagar(1);
+    else apagar(0);
     return 1;
 }
 
@@ -703,10 +715,45 @@ static void boot_draw(void){
 }
 static void boot_end(void){
     if(!boot_on) return;
+    lk_t0=kticks();
     ghost_new(0,0,gw,gh,0,0,gw,gh,255,0,45,0);
     boot_on=0; dirty=1;
 }
 static void boot_tick(void){ if(!boot_on) return; dirty=1; if((int)(kticks()-boot_t0)>=BOOT_DUR) boot_end(); }
+
+/* ---------------- animacion al apagar / reiniciar: Virú OS se despide y el pilco se va volando ---------------- */
+#define OFF_DUR 190
+static void apagar_frame(int reboot,int t,const uint32_t *snap){
+    if(snap) memcpy(bb,snap,(size_t)gw*gh*4); else fill(0,0,gw,gh,0x203050,255);
+    int e=ease_out(k_min(256,t*256/50));
+    for(int j=0;j<gh;j+=2){ uint32_t c=mix(0x0b1430,0x02040a,j*255/gh); fill(0,j,gw,2,c,e*235/256); }
+    int R=gh/5; circle(gw/2,gh*40/100,R,0x3a6fd0,e*26/256); circle(gw/2,gh*40/100,R*2/3,0x6fa8ff,e*20/256);   /* halo */
+    int bw=gh/6, fly=t>100?ease_out(k_min(256,(t-100)*256/80)):0;
+    int px=gw/2-bw/2+fly*gw/3/256, py=gh*30/100-bw/2-fly*gh*45/100/256+isin(t*6)*gh/80/1024;
+    int pa=e*(256-fly)/256; if(pa>255) pa=255;
+    if(pa>8) pilco(px,py,bw,isin(t*256/18),0,0,pa);
+    int H=gh/11; const char *T="Virú OS"; int tx=(gw-text_scaled_w(T,H))/2, ty=gh*44/100+(256-e)*30/256;
+    if(e>40){ text_scaled(tx+2,ty+3,T,0x000000,H); text_scaled(tx,ty,T,0xffffff,H);
+        int fy=ty+H+12, fw=30; fill(gw/2-fw*3/2,fy,fw,6,0xd91023,255); fill(gw/2-fw/2,fy,fw,6,0xffffff,255); fill(gw/2+fw/2,fy,fw,6,0xd91023,255);
+        const char *S=reboot?"Reiniciando...":"Apagando..."; text_bold((gw-text_w(S))/2,fy+22,S,0xdfe8ff);
+        const char *S2="Hasta pronto"; text((gw-text_w(S2))/2,fy+44,S2,0x8fa3c8);
+        for(int i=0;i<3;i++){ int ph=isin(t*8-i*40); circle(gw/2-20+i*20,fy+82,4,0xffffff,ph>0?80+ph*150/1024:50); } }
+    if(t>OFF_DUR-45){ int k=k_min(255,(t-(OFF_DUR-45))*255/40); fill(0,0,gw,gh,0x000000,k); }   /* fundido a negro */
+}
+static void apagar(int reboot){
+    pw_open=0; mu_open=0;
+    if(snd_sys) hda_chime(2);
+    if(anim_off&&anim_on){
+        uint32_t *snap=kmalloc((size_t)gw*gh*4); if(snap) memcpy(snap,bb,(size_t)gw*gh*4);
+        uint32_t t0=kticks(), last=0xffffffffu;
+        for(;;){ int t=(int)(kticks()-t0); if(t>=OFF_DUR&&(!hda_chime_busy()||t>OFF_DUR+120)) break;
+            if((uint32_t)t!=last){ last=(uint32_t)t; clip_base(0,0,gw,gh); apagar_frame(reboot,k_min(t,OFF_DUR),snap); gfx_present_rect(0,0,gw,gh); }
+            hda_poll(); __asm__ volatile("pause"); }
+        if(snap) kfree(snap);
+    } else { uint32_t t0=kticks(); while(hda_chime_busy()&&(int)(kticks()-t0)<150){ hda_poll(); __asm__ volatile("pause"); } }
+    if(reboot){ if(kngfs_active()) (void)kngfs_save(); kreboot(); }
+    else khalt();
+}
 
 /* ---------------- tarjetas para elegir el tema (Ajustes > Pantalla) ---------------- */
 static void tema_card(int i,int x,int y,int sel){
@@ -780,7 +827,7 @@ static void cuenta_quitar(void){ cfg_set("usuario",""); cfg_set("sal",""); cfg_s
 /* campos de texto de Ajustes > Cuenta y de la pantalla de bloqueo */
 typedef struct { char s[40]; int n; } Campo;
 static Campo cf[4]; static int cf_sel=-1; static char cf_msg[64]; static uint32_t cf_msgc;
-static Campo lk_pw; static int lk_err; static uint32_t lk_shake;
+static Campo lk_pw; static int lk_err; static uint32_t lk_shake, lk_t0;
 static void campo_key(Campo *c,int k,int ascii_only){
     if(k=='\b'){ if(c->n>0){ c->n-=u8_last(c->s,c->n); c->s[c->n]=0; } return; }
     if(k<32||k==127||k>=0x400) return;
@@ -856,25 +903,36 @@ static int cuenta_key(int c){                                       /* 1 si la t
 }
 
 /* ---------------- pantalla de bloqueo / inicio de sesion ---------------- */
-static void bloquear(void){ if(!cu_user[0]) return; bloqueado=1; memset(&lk_pw,0,sizeof lk_pw); lk_err=0; mu_open=0; drag=-1; dirty=1; }
+static void bloquear(void){ if(!cu_user[0]) return; bloqueado=1; lk_t0=kticks(); memset(&lk_pw,0,sizeof lk_pw); lk_err=0; mu_open=0; drag=-1; dirty=1; }
 static void lock_geom(int *fx,int *fy){ *fx=gw/2-150; *fy=gh*58/100; }
 static void lock_draw(void){
-    fill(0,0,gw,gh,0x000000,ESTILO==0?70:110);
-    char t[16]; clock_str(t);
-    int H=gh/7; if(H>120) H=120; if(H<48) H=48;
-    text_scaled((gw-text_scaled_w(t,H))/2+2,gh*14/100+3,t,0x000000,H); text_scaled((gw-text_scaled_w(t,H))/2,gh*14/100,t,0xffffff,H);
-    text((gw-text_w("Virú OS"))/2,gh*14/100+H+10,"Virú OS",0xdde3f0);
-    int fx,fy; lock_geom(&fx,&fy);
-    int ay=fy-130; circle(gw/2,ay+44,48,0xffffff,60); circle(gw/2,ay+44,44,ACCENT,255);
+    uint32_t t=kticks(); int e=ease_out(k_min(256,(int)(t-lk_t0)*256/70)), dy=(256-e)*40/256;
+    for(int j=0;j<gh;j+=2) fill(0,j,gw,2,mix(0x050a1c,0x0e1d3a,j*255/gh),ESTILO==0?150:180);       /* noche andina sobre el fondo */
+    if(anim_on){ for(int i=0;i<3;i++){ int R=gh/3+i*gh/12, ax=gw/2+isin((int)t/3+i*85)*gw/3/1024, ay=gh*35/100+icos((int)t/4+i*60)*gh/6/1024;   /* auroras */
+            static const uint32_t AU[3]={0x2fd3a0,0x3b7bff,0xc04cff}; circle(ax,ay,R,AU[i],14); circle(ax,ay,R*2/3,AU[i],12); }
+        for(int i=0;i<40;i++){ int sx=(i*197+31)%gw, sy=(i*89+17)%(gh/2); int a=60+isin((int)t*3+i*53)*70/1024; if(a>8) fill(sx,sy,2,2,0xffffff,a); } }   /* estrellas */
+    { static const uint32_t MC[2]={0x1c1838,0x0a0a18}; static const int MB[2]={8,-2}, MA[2]={14,9};                  /* los Andes */
+      for(int l=0;l<2;l++){ int base=gh-gh*MB[l]/100-gh/12, amp=gh*MA[l]/100; for(int x=0;x<gw;x+=2){ int r=ridge(x,l*3+2), y=base-amp*r/1024; fill(x,y,2,gh-y,MC[l],l?235:200); if(!l&&r>760) fill(x,y,2,amp*(r-760)/1600,0xe8ecff,120); } } }
+    int pb=gh/9; if(pb>110) pb=110;                                                                                       /* el pilco */
+    { int px=gw/2-pb/2, py=gh*5/100-dy+(anim_on?isin((int)t*4)*gh/90/1024:0); pilco(px+pb/30,py+pb/22,pb,anim_on?isin((int)t*256/24):300,1,0x000000,60*e/256); pilco(px,py,pb,anim_on?isin((int)t*256/24):300,0,0,e*255/256); }
+    int H=gh/12; if(H>90) H=90; const char *NM="Virú OS"; int nw=text_scaled_w(NM,H), tx=(gw-nw)/2, ty=gh*5/100+pb+4-dy;
+    text_scaled(tx+3,ty+3,NM,0x000000,H); text_scaled(tx,ty,NM,0xffffff,H);
+    if(anim_on){ int per=360, ph=(int)(t%per), bx=tx-80+(nw+160)*ph/per; int X0,Y0,X1,Y1; clip_get(&X0,&Y0,&X1,&Y1);          /* brillo que pasa por el nombre */
+        clip_set(k_max(X0,bx),k_max(Y0,ty),40,H+8); text_scaled(tx,ty,NM,0xffe9a8,H); clip_set(X0,Y0,X1-X0,Y1-Y0); }
+    { int fy=ty+H+8, fw=30; fill(gw/2-fw*3/2,fy,fw,5,0xd91023,255); fill(gw/2-fw/2,fy,fw,5,0xffffff,255); fill(gw/2+fw/2,fy,fw,5,0xd91023,255); }
+    char tm[16]; clock_str(tm); int CHh=gh/16; if(CHh<28) CHh=28;
+    text_scaled((gw-text_scaled_w(tm,CHh))/2+2,ty+H+24+2-dy/2,tm,0x000000,CHh); text_scaled((gw-text_scaled_w(tm,CHh))/2,ty+H+24-dy/2,tm,0xdfe6ff,CHh);
+    int fx,fy; lock_geom(&fx,&fy); fy+=dy/2;
+    int ay=fy-130; circle(gw/2,ay+44,50,0xffffff,40+(anim_on?isin((int)t*3)*30/1024:0)); circle(gw/2,ay+44,46,0xffffff,70); circle(gw/2,ay+44,44,ACCENT,255);
     { char in[3]={cu_user[0]>='a'&&cu_user[0]<='z'?(char)(cu_user[0]-32):cu_user[0],0}; text_scaled(gw/2-14,ay+44-28,in,0xffffff,56); }
     text_big(gw/2-text_w_big(cu_user)/2,ay+102,cu_user,0xffffff);
-    int sh=0; { int e=(int)(kticks()-lk_shake); if(lk_shake&&e<40) sh=isin(e*256/10)*10/1024*(40-e)/40; }
+    int sh=0; { int ee=(int)(t-lk_shake); if(lk_shake&&ee<40) sh=isin(ee*256/10)*10/1024*(40-ee)/40; }
     int x=fx+sh;
     rrect(x,fy,300,38,19,0xffffff,ESTILO==1?0:70); rrect(x+1,fy+1,298,36,18,0x10131f,ESTILO==1?220:150);
     if(ESTILO==1) fill(x+12,fy+36,276,2,ACCENT,255);
     char b[44]; int n=0; for(int i=0;i<lk_pw.n&&n<30;i++) if(((unsigned char)lk_pw.s[i]&0xC0)!=0x80) b[n++]='*'; b[n]=0;
     int ex=n?text(x+18,fy+11,b,0xffffff):text(x+18,fy+11,"Contrasena",0x8a90a8);
-    if(((kticks()/50)&1)==0) fill(n?ex+1:x+18,fy+11,2,16,0xffffff,220);
+    if(((t/50)&1)==0) fill(n?ex+1:x+18,fy+11,2,16,0xffffff,220);
     circle(x+300+26,fy+19,17,ACCENT,255); line(x+318,fy+19,x+333,fy+19,2,0xffffff,255); line(x+327,fy+13,x+333,fy+19,2,0xffffff,255); line(x+327,fy+25,x+333,fy+19,2,0xffffff,255);
     if(lk_err) text(gw/2-text_w("Contrasena incorrecta")/2,fy+52,"Contrasena incorrecta",0xff8a80);
     else text(gw/2-text_w("Escribe tu contrasena y pulsa Intro")/2,fy+52,"Escribe tu contrasena y pulsa Intro",0xc8cde0);
@@ -882,6 +940,7 @@ static void lock_draw(void){
 static void lock_try(void){
     if(clave_ok(lk_pw.s)){
         ghost_new(0,0,gw,gh,-gw/40,-gh/40,gw+gw/20,gh+gh/20,255,0,22,0);
+        if(snd_sys) hda_chime(1);
         bloqueado=0; memset(&lk_pw,0,sizeof lk_pw); lk_err=0; dirty=1;
     } else { lk_err=1; lk_shake=kticks(); if(!lk_shake) lk_shake=1; memset(&lk_pw,0,sizeof lk_pw); dirty=1; }
 }

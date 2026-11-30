@@ -116,3 +116,10 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
   /etc/asound.conf: pcm.default = plug -> file /dev/dsp. Chrome/Brave sin PulseAudio caen a ALSA y suenan por ahi.
 - Terminal: sonido | sonido prueba | sonido volumen N. Ajustes > Sistema: volumen y "Probar sonido" (cfg volumen).
 - CI: .github/workflows/sonido.yml graba la salida de QEMU en un .wav y la analiza (tools/ci/wavinfo.py).
+
+## (8) Ajustes nuevos, apagado y pantalla de inicio de sesion
+- Ajustes tiene 11 secciones (menu lateral: SY0/SROW, NSET). Nuevas: "Fecha y hora" (zona y hora a mano: clk_adj en minutos, cfg tz/hadj/h24),
+  "Sonido" (volumen, probar, sonidos del sistema: cfg snds) e "Inicio y apagado" (cfg anim_ini / anim_apag).
+- apagar(reboot): animacion (apagar_frame) + melodia hda_chime(2), luego guarda y apaga/reinicia. Lo usan el menu de apagado y Ajustes.
+- hda_chime(0/1/2): melodias pentatonicas al encender, al entrar y al apagar, generadas de a poco en hda_poll (no bloquean).
+- Pantalla de inicio de sesion (lock_draw): noche andina con auroras, estrellas, cordillera, el pilco y "Virú OS" con brillo; entra deslizandose (lk_t0).

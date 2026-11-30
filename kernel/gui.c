@@ -52,7 +52,8 @@ static void chrome_draw(Win *w,int f); static void chrome_title(Win *w,int f); s
 static void cuenta_draw(int cx,int oy,int cw); static void cuenta_click(int lx,int y); static int cuenta_key(int c);
 static void tema_aplicar(int t,int guardar); static void dmark_bars(void); static void dmark_dock(void);
 static void work_area(int *x,int *y,int *w,int *h); static int w11_tray(int px,int py); static int dock_pos;            /* barra/dock: 0 abajo, 1 arriba, 2 izquierda, 3 derecha */
-static const char *SET_TT[8]; static void set_sidebar(int cx,int cy,int ch); static void app_toolbar(int x,int y,int w,int h); static void card(int x,int y,int w,int h,int r); static void field(int x,int y,int w,int h,int foc); static void meter(int x,int y,int w,int h,int pct); static uint32_t term_bg(void); static void icon_at(int i,int x,int y,int s,int a); static void icon_cache_build(void); static void toggle_row(int cx,int y,int cw,const char *l,const char *d,int on); static int toggle_hit(int lx,int y,int cw,int ry); static void cfg_bool(const char *k,int v); static void fm_sidebar(Win *w,int cx,int cy,int ch); static FsNode *fm_place_at(int ly); static void sel_row(int x,int y,int w,int h); static uint32_t sel_txt(void); static int set_item_at(int ly); static void xw_draw(Win *w); static void xw_shadow(Win *w,int f); static void xw_corners(const Win *w,int restore); static void launch_set(const char *nm); static void glass_panel(int x,int y,int w,int h,int r); static void aero_clock(int cx,int cy,int R);
+#define NSET 11
+static const char *SET_TT[NSET]; static void apagar(int reboot); static void clock_str(char *t); static char cu_user[28]; static uint32_t lk_t0; static void set_sidebar(int cx,int cy,int ch); static void app_toolbar(int x,int y,int w,int h); static void card(int x,int y,int w,int h,int r); static void field(int x,int y,int w,int h,int foc); static void meter(int x,int y,int w,int h,int pct); static uint32_t term_bg(void); static void icon_at(int i,int x,int y,int s,int a); static void icon_cache_build(void); static void toggle_row(int cx,int y,int cw,const char *l,const char *d,int on); static int toggle_hit(int lx,int y,int cw,int ry); static void cfg_bool(const char *k,int v); static void fm_sidebar(Win *w,int cx,int cy,int ch); static FsNode *fm_place_at(int ly); static void sel_row(int x,int y,int w,int h); static uint32_t sel_txt(void); static int set_item_at(int ly); static void xw_draw(Win *w); static void xw_shadow(Win *w,int f); static void xw_corners(const Win *w,int restore); static void launch_set(const char *nm); static void glass_panel(int x,int y,int w,int h,int r); static void aero_clock(int cx,int cy,int R);
 static char ed_suf[96]; static const char *ed_owner;                   /* extension que se conserva al reescribir un nombre (se muestra y se agrega al final) */
 static void fm_edit_done(char *buf,int *len,int max);
 static int open_new;                                               /* open_app: crear otra ventana aunque ya haya una del mismo tipo */
@@ -75,7 +76,7 @@ static void dmark(int x,int y,int w,int h){
 }
 static void dwin(const Win *w){ dmark(w->x-14,w->y-10,w->w+28,w->h+32); }
 static uint32_t *wall;
-static int acc_i=-1, wall_i=3, tz=-5, show24=1;                         /* acc_i -1: el acento del tema */
+static int acc_i=-1, wall_i=3, tz=-5, show24=1, clk_adj, snd_sys=1, anim_boot=1, anim_off=1;   /* clk_adj: minutos de ajuste manual de la hora */                         /* acc_i -1: el acento del tema */
 static int set_tab, fmt_confirm; static uint32_t *fb_front; static int fb_bpp0=32;
 static int clk_h=12, clk_m=0; static uint32_t clk_next;
 static const uint32_t ACC[6]={0x7c5cff,0x14b8a6,0xf59e0b,0xec4899,0x3b82f6,0x22c55e};
@@ -1503,6 +1504,36 @@ static void draw_window(int wi,int focused){
             toggle_row(cx,oy+84,cw,"Reducir movimiento","Sin animaciones de ventanas ni del dock",!anim_on);
             toggle_row(cx,oy+134,cw,"Reloj de 24 horas","Si no, se muestra AM/PM",show24);
             toggle_row(cx,oy+184,cw,"Menos transparencia","Barras y titulos opacos, mas faciles de leer",!transp_on);
+        } else if(set_tab==8){                                             /* Fecha y hora */
+            char t[16]; clock_str(t);
+            text_bold(cx+20,oy+10,"Hora actual",C_TXT);
+            text_scaled(cx+20,oy+32,t,C_TXT,44);
+            { char z[48]="Zona horaria: UTC"; if(tz>=0) cat(z,48,"+"); cat_int(z,48,tz); if(tz==-5) cat(z,48," (Peru)"); text_bold(cx+20,oy+96,z,C_TXT); }
+            button(cx+20,oy+118,28,26,"-",0); button(cx+56,oy+118,28,26,"+",0); text(cx+96,oy+123,"Cambia la zona (la hora del reloj de la PC se toma como UTC)",C_DIM);
+            text_bold(cx+20,oy+166,"Poner la hora a mano",C_TXT);
+            text(cx+20,oy+186,"Si la hora sale mal, corrigela aqui (se guarda).",C_DIM);
+            button(cx+20,oy+210,86,28,"Hora -",0); button(cx+112,oy+210,86,28,"Hora +",0); button(cx+214,oy+210,86,28,"Min -",0); button(cx+306,oy+210,86,28,"Min +",0);
+            button(cx+408,oy+210,150,28,clk_adj?"Hora automatica":"Automatica (activa)",clk_adj==0);
+            toggle_row(cx,oy+262,cw,"Reloj de 24 horas","Si no, se muestra AM/PM",show24);
+        } else if(set_tab==9){                                             /* Sonido */
+            text_bold(cx+20,oy+10,"Salida de sonido",C_TXT);
+            rrect(cx+20,oy+34,cw-40,40,10,C_PANEL,255); circle(cx+42,oy+54,8,hda_ready()?C_OK:C_WARN,255); text(cx+60,oy+46,hda_desc(),C_TXT);
+            text_bold(cx+20,oy+92,"Volumen",C_TXT);
+            button(cx+20,oy+116,28,26,"-",0); button(cx+56,oy+116,28,26,"+",0);
+            meter(cx+96,oy+124,cw-200,10,hda_volume()); { char b[8]=""; cat_int(b,8,hda_volume()); cat(b,8,"%"); text(cx+cw-92,oy+120,b,C_TXT); }
+            button(cx+20,oy+158,170,28,"Probar sonido",1);
+            toggle_row(cx,oy+206,cw,"Sonidos del sistema","Melodia al encender, al entrar y al apagar",snd_sys);
+            text(cx+20,oy+262,"Chrome, Brave y Firefox suenan por aqui (videos, musica).",C_DIM);
+            text(cx+20,oy+280,"En la terminal: sonido | sonido prueba | sonido volumen 70",C_DIM);
+        } else if(set_tab==10){                                            /* Inicio y apagado */
+            text_bold(cx+20,oy+10,"Animaciones",C_TXT);
+            toggle_row(cx,oy+34,cw,"Animacion al encender","El amanecer en los Andes con el pilco",anim_boot);
+            toggle_row(cx,oy+84,cw,"Animacion al apagar","Virú OS se despide antes de apagar o reiniciar",anim_off);
+            text_bold(cx+20,oy+146,"Al encender",C_TXT);
+            text(cx+20,oy+170,cu_user[0]?"Pide la contrasena de tu usuario (pantalla de Virú OS).":"Entra directo. Para pedir contrasena crea un usuario en Cuenta.",C_DIM);
+            button(cx+20,oy+194,150,28,"Ir a Cuenta",0);
+            text_bold(cx+20,oy+246,"Apagar el equipo",C_TXT);
+            button(cx+20,oy+272,130,30,"Reiniciar",0); button(cx+160,oy+272,130,30,"Apagar",1);
         } else if(set_tab==4){
             cuenta_draw(cx,oy,cw);
         } else {
@@ -1514,10 +1545,7 @@ static void draw_window(int wi,int focused){
             b[0]=0; cat(b,96,"Tiempo encendido: "); cat_int(b,96,(int)(kticks()/6000)); cat(b,96," min"); text(cx+20,oy+104,b,C_DIM);
             { char nb[90]; net_info(nb,sizeof nb); text(cx+20,oy+126,nb,C_DIM); }
             b[0]=0; cat(b,96,"Disco: "); if(disk_init()==0){ cat(b,96,disk_kind()); cat(b,96,", "); cat(b,96,kngfs_active()?"guardando datos":"sin usar"); } else cat(b,96,"ninguno"); text(cx+20,oy+148,b,C_DIM);
-            text_bold(cx+20,oy+190,"Sonido",C_TXT); text(cx+90,oy+190,hda_desc(),hda_ready()?C_DIM:C_WARN);
-            button(cx+20,oy+216,28,26,"-",0); button(cx+56,oy+216,28,26,"+",0);
-            b[0]=0; cat(b,96,"Volumen"); text(cx+96,oy+221,b,C_TXT); { int vw=text_w("Volumen")+104; meter(cx+vw,oy+224,120,10,hda_volume()); b[0]=0; cat_int(b,96,hda_volume()); cat(b,96,"%"); text(cx+vw+130,oy+221,b,C_DIM); }
-            button(cx+20,oy+252,170,26,"Probar sonido",1);
+            b[0]=0; cat(b,96,"Sonido: "); cat(b,96,hda_desc()); text(cx+20,oy+170,b,C_DIM);
             button(cx+20,cy+ch-44,110,28,"Reiniciar",0); button(cx+264,cy+ch-44,230,28,"Buscar actualizaciones",0); button(cx+142,cy+ch-44,110,28,"Apagar",0);
         }
         break; }
@@ -1726,7 +1754,7 @@ static int w_files_editing(void){ int top=win_top(); if(top>=0&&wins[top].type==
 void gui_frame(void){
     uint32_t t=kticks();
     browser_poll();
-    if(t>=clk_next){ int h,m; clk_next=t+100; if(!krtc(&h,&m)){ h=((h+tz)%24+24)%24; if(h!=clk_h||m!=clk_m){ clk_h=h; clk_m=m; dmark_bars(); dmark(gw-240,BARH,240,230); if(bloqueado) dirty=1; } } }
+    if(t>=clk_next){ int h,m; clk_next=t+100; if(!krtc(&h,&m)){ int mm=((h*60+m+tz*60+clk_adj)%1440+1440)%1440; h=mm/60; m=mm%60; if(h!=clk_h||m!=clk_m){ clk_h=h; clk_m=m; dmark_bars(); dmark(gw-240,BARH,240,230); if(bloqueado) dirty=1; } } }
     { int top=win_top(); static int ph; if(top>=0){ Win *tw=&wins[top];
         if(tw->type==A_TERM||tw->type==A_NOTES||(tw->type==A_BROWSER&&tw->editing)){ int p=(t/50)&1; if(p!=ph){ ph=p; dwin(tw); } } } }
     { static uint32_t nm; if(t>=nm){ nm=t+100; for(int i=0;i<nord;i++) if(wins[order[i]].type==A_MONITOR) dwin(&wins[order[i]]); } }
@@ -1734,7 +1762,8 @@ void gui_frame(void){
     { static uint32_t lg, nxt; if((int)(t-nxt)>=0){ nxt=t+40; uint32_t g=fs_gen(); if(g!=lg){ lg=g; dsk_sync(); for(int i=0;i<nord;i++) if(wins[order[i]].type==A_FILES) dwin(&wins[order[i]]); } } }
     { static int pc; int on=w_files_editing(); if(on){ int p=(t/50)&1; if(p!=pc){ pc=p; if(dren>=0){ DObj *o=&dobj[dren]; dmark(o->x-40,o->y+TILE,o->w+80,30); } } } }
     snake_tick(t); kngfs_tick(); anim_tick(); xw_tick(t); boot_tick();
-    if(bloqueado){ static int pb; int q=(t/50)&1; if(q!=pb){ pb=q; dirty=1; } if(lk_shake&&t-lk_shake<45) dirty=1; }
+    if(bloqueado){ static int pb; int q=(t/50)&1; if(q!=pb){ pb=q; dirty=1; } if(lk_shake&&t-lk_shake<45) dirty=1;
+        static uint32_t la; if(!boot_on&&(anim_on||t-lk_t0<80)&&t-la>=3){ la=t; dirty=1; } }                 /* pantalla de inicio de sesion animada (~30 cuadros/s) */
     else if(set_tab==4&&cf_sel>=0){ static int pc2; int q=(t/50)&1; if(q!=pc2){ pc2=q; int tp=win_top(); if(tp>=0&&wins[tp].type==A_SETTINGS) dwin(&wins[tp]); } }
     if(dirty||dr1x>dr0x) render();
     else if(cursor_dirty){ cursor_restore(); cursor_draw(); cursor_dirty=0; }
@@ -1772,6 +1801,11 @@ static void files_click(Win *w,int lx,int ly,int cw,int ch){
     w->sel=f; w->last=f; w->lastclick=t; dirty=1;
     fd_cand=1; fd_on=0; fd_sx=mx; fd_sy=my; fd_win=wi; fs_path(f,fd_path,sizeof fd_path); k_strcpy(fd_name,f->name,sizeof fd_name);
 }
+static void tz_save(void){ char b[8]=""; cat_int(b,8,tz); cfg_set("tz",b); clk_next=0; dirty=1; }
+static void adj_hora(int d){                                        /* ajuste manual: se suma a la hora del reloj de la PC */
+    clk_adj=((clk_adj+d)%1440+1440)%1440; if(clk_adj>720) clk_adj-=1440;
+    char b[8]=""; cat_int(b,8,clk_adj); cfg_set("hadj",b); clk_next=0; clk_h=-1; dirty=1;
+}
 static void dock_pos_set(int p){                                    /* mueve la barra/dock y acomoda ventanas e iconos */
     if(p<0||p>3) return;
     dock_pos=p; { char b[4]={(char)('0'+p),0}; cfg_set("barra",b); }
@@ -1791,9 +1825,9 @@ static void settings_click(int lx,int ly,int cw,int ch){
     if(set_tab==0){
         for(int i=-1;i<6;i++){ int dx=lx-(20+(i+1)*44+14), dy=y-54; if(dx*dx+dy*dy<=18*18){ char b[4]=""; acc_i=i; icache_ok=0; cat_int(b,4,i); cfg_set("acento",b); dirty=1; return; } }
         for(int i=0;i<NFONDOS;i++) if(in_rect(lx,y,20+i*96,114,80,50)){ if(wall_i!=i){ char b[4]=""; wall_i=i; build_wall(); cat_int(b,4,i); cfg_set("fondo",b); } dirty=1; return; }
-        if(in_rect(lx,y,20,218,28,24)){ if(tz>-12) tz--; clk_next=0; dirty=1; }
-        else if(in_rect(lx,y,56,218,28,24)){ if(tz<14) tz++; clk_next=0; dirty=1; }
-        else if(in_rect(lx,y,20,252,190,24)){ show24=!show24; dirty=1; }
+        if(in_rect(lx,y,20,218,28,24)){ if(tz>-12) tz--; tz_save(); }
+        else if(in_rect(lx,y,56,218,28,24)){ if(tz<14) tz++; tz_save(); }
+        else if(in_rect(lx,y,20,252,190,24)){ show24=!show24; cfg_bool("h24",show24); dirty=1; }
         else if(in_rect(lx,y,20,322,140,26)) set_layout(KBD_US);
         else if(in_rect(lx,y,170,322,140,26)) set_layout(KBD_LATAM);
         else if(in_rect(lx,y,320,322,140,26)) set_layout(KBD_ES);
@@ -1826,17 +1860,37 @@ static void settings_click(int lx,int ly,int cw,int ch){
     } else if(set_tab==7){
         if(toggle_hit(lx,y,cw,34)){ cursor_big=!cursor_big; cfg_bool("cursor",cursor_big); gfx_present(); }
         else if(toggle_hit(lx,y,cw,84)){ anim_on=!anim_on; cfg_bool("anim",anim_on); }
-        else if(toggle_hit(lx,y,cw,134)){ show24=!show24; }
+        else if(toggle_hit(lx,y,cw,134)){ show24=!show24; cfg_bool("h24",show24); }
         else if(toggle_hit(lx,y,cw,184)){ transp_on=!transp_on; cfg_bool("transp",transp_on); }
+        dirty=1;
+    } else if(set_tab==8){
+        if(in_rect(lx,y,20,118,28,26)){ if(tz>-12) tz--; tz_save(); }
+        else if(in_rect(lx,y,56,118,28,26)){ if(tz<14) tz++; tz_save(); }
+        else if(in_rect(lx,y,20,210,86,28)) adj_hora(-60);
+        else if(in_rect(lx,y,112,210,86,28)) adj_hora(60);
+        else if(in_rect(lx,y,214,210,86,28)) adj_hora(-1);
+        else if(in_rect(lx,y,306,210,86,28)) adj_hora(1);
+        else if(in_rect(lx,y,408,210,150,28)){ clk_adj=0; adj_hora(0); }
+        else if(toggle_hit(lx,y,cw,262)){ show24=!show24; cfg_bool("h24",show24); }
+        dirty=1;
+    } else if(set_tab==9){
+        if(in_rect(lx,y,20,116,28,26)||in_rect(lx,y,56,116,28,26)){ char b[8]=""; hda_set_volume(hda_volume()+(lx>=56?10:-10)); cat_int(b,8,hda_volume()); cfg_set("volumen",b); }
+        else if(in_rect(lx,y,20,158,170,28)) run_quiet("sonido prueba");
+        else if(toggle_hit(lx,y,cw,206)){ snd_sys=!snd_sys; cfg_bool("snds",snd_sys); }
+        dirty=1;
+    } else if(set_tab==10){
+        if(toggle_hit(lx,y,cw,34)){ anim_boot=!anim_boot; cfg_bool("anim_ini",anim_boot); }
+        else if(toggle_hit(lx,y,cw,84)){ anim_off=!anim_off; cfg_bool("anim_apag",anim_off); }
+        else if(in_rect(lx,y,20,194,150,28)){ set_tab=4; cf_sel=-1; cf_msg[0]=0; }
+        else if(in_rect(lx,y,20,272,130,30)){ apagar(1); return; }
+        else if(in_rect(lx,y,160,272,130,30)){ apagar(0); return; }
         dirty=1;
     } else if(set_tab==4){
         cuenta_click(lx,y);
     } else {
-        if(in_rect(lx,ly,20,ch-44,110,28)) kreboot();
-        else if(in_rect(lx,ly,142,ch-44,110,28)) khalt();
+        if(in_rect(lx,ly,20,ch-44,110,28)) apagar(1);
+        else if(in_rect(lx,ly,142,ch-44,110,28)) apagar(0);
         else if(in_rect(lx,ly,264,ch-44,230,28)) run_in_terminal("actualizar");
-        else if(in_rect(lx,ly-SOY,20,216,28,26)||in_rect(lx,ly-SOY,56,216,28,26)){ char b[8]=""; hda_set_volume(hda_volume()+(lx>=56?10:-10)); cat_int(b,8,hda_volume()); cfg_set("volumen",b); dirty=1; }
-        else if(in_rect(lx,ly-SOY,20,252,170,26)) run_quiet("sonido prueba");
     }
 }
 static void browser_click(Win *w,int lx,int ly,int cw,int ch){
@@ -2110,7 +2164,9 @@ void gui_storage_ready(void){
     { char kv[16]; if(cfg_get("teclado",kv,sizeof kv)){ int l=layout_from_name(kv); if(l>=0) kbd_set_layout(l); } }
     { char r[16]; if(cfg_get("resolucion",r,sizeof r)){ int w=0,h=0; const char *q=r; while(*q>='0'&&*q<='9') w=w*10+(*q++-'0'); if(*q=='x') q++; while(*q>='0'&&*q<='9') h=h*10+(*q++-'0'); if(w>=640&&h>=480&&(w!=gw||h!=gh)) set_resolution(w,h); } }
     ajustes_guardados();
-    { char u[28], h[8]; if(cfg_get("usuario",u,sizeof u)&&u[0]&&cfg_get("clave",h,sizeof h)&&h[0]){ k_strcpy(cu_user,u,sizeof cu_user); bloqueado=1; } }   /* con usuario: pide la contrasena */
+    { char u[28], h[8]; if(cfg_get("usuario",u,sizeof u)&&u[0]&&cfg_get("clave",h,sizeof h)&&h[0]){ k_strcpy(cu_user,u,sizeof cu_user); bloqueado=1; lk_t0=kticks(); } }   /* con usuario: pide la contrasena */
+    if(!anim_boot) boot_end();
+    if(snd_sys) hda_chime(0);
     build_wall(); dsk_sync(); dirty=1;
 }
 int gui_init(uint32_t *fb,int w,int h,int pitch_bytes){

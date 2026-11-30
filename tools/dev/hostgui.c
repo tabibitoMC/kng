@@ -67,6 +67,12 @@ static void shot(const char *name){
     for(int i=0;i<W*H;i++){ uint32_t c=fb[i]; fputc((c>>16)&255,f); fputc((c>>8)&255,f); fputc(c&255,f); }
     fclose(f);
 }
+static void shot_raw(const char *name){                              /* lo que hay en pantalla, sin redibujar */
+    char p[128]; snprintf(p,sizeof p,"%s/%s.ppm",getenv("OUTDIR")?getenv("OUTDIR"):"/tmp",name);
+    FILE *f=fopen(p,"wb"); fprintf(f,"P6\n%d %d\n255\n",W,H);
+    for(int i=0;i<W*H;i++){ uint32_t c=fb[i]; fputc((c>>16)&255,f); fputc((c>>8)&255,f); fputc(c&255,f); }
+    fclose(f);
+}
 static void click(int x,int y){ gui_mouse_abs(x,y,0); gui_frame(); gui_mouse_abs(x,y,1); gui_frame(); gui_mouse_abs(x,y,0); gui_frame(); T+=5; }
 static void dclick(int x,int y){ click(x,y); T+=3; click(x,y); }
 static void typestr(const char *s){ for(;*s;s++){ gui_key(*s=='\\'?'\n':*s); } }
@@ -187,11 +193,11 @@ int main(void){
         { char v[8]; cfg_get("tema",v,sizeof v); if(v[0]!='0'+t){ puts("FALLO guardar tema"); return 1; } }
         snprintf(n,sizeof n,"29_tema%d_escritorio",t); shot(n);
         dock(2); dock(3); typestr("ls /\\"); dock(7);
-        { Win *st=&wins[win_top()]; click(st->x+1+80,st->y+TB+86+1*40+18); }
+        { Win *st=&wins[win_top()]; click(st->x+1+80,st->y+TB+SY0+1*SROW+15); }
         snprintf(n,sizeof n,"30_tema%d_ventanas",t); shot(n);
         pw_open=1; pw_hov=1; dirty=1; snprintf(n,sizeof n,"34_tema%d_apagar",t); shot(n); pw_open=0; pw_hov=-1; dirty=1;
-        { Win *st=&wins[win_top()]; click(st->x+1+80,st->y+TB+86+2*40+18); snprintf(n,sizeof n,"35_tema%d_escritorio_ajustes",t); shot(n);
-          click(st->x+1+80,st->y+TB+86+3*40+18); snprintf(n,sizeof n,"36_tema%d_red",t); shot(n); }
+        { Win *st=&wins[win_top()]; click(st->x+1+80,st->y+TB+SY0+2*SROW+15); snprintf(n,sizeof n,"35_tema%d_escritorio_ajustes",t); shot(n);
+          click(st->x+1+80,st->y+TB+SY0+3*SROW+15); snprintf(n,sizeof n,"36_tema%d_red",t); shot(n); }
         { for(int k=0;k<nord;k++) if(wins[order[k]].type==A_FILES){ focus(order[k]); break; } T+=30; gui_frame(); snprintf(n,sizeof n,"37_tema%d_archivos",t); shot(n); }
         { for(int k=0;k<nord;k++) if(wins[order[k]].type==A_SETTINGS){ focus(order[k]); break; } T+=30; gui_frame(); }
         { int x,y; dock_base_center(2,&x,&y); gui_mouse_abs(x,y,0); gui_frame(); snprintf(n,sizeof n,"31_tema%d_dock",t); shot(n); gui_mouse_abs(500,300,0); }
@@ -214,7 +220,7 @@ int main(void){
             dock(2); if(win_top()<0||wins[win_top()].type!=A_FILES){ printf("tema %d pos %d\n",t,p); puts("FALLO dock en otra posicion"); return 1; }
             { Win *w=&wins[win_top()]; int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah); win_toggle_max(w); T+=40; gui_frame();
               if(w->x!=ax||w->y!=ay||w->w!=aw||w->h!=ah){ puts("FALLO maximizar fuera del area libre"); return 1; } win_toggle_max(w); T+=40; gui_frame(); }
-            dock(7); { Win *st=&wins[win_top()]; click(st->x+1+80,st->y+TB+86+2*40+18); }
+            dock(7); { Win *st=&wins[win_top()]; click(st->x+1+80,st->y+TB+SY0+2*SROW+15); }
             { int x,y; dock_base_center(1,&x,&y); gui_mouse_abs(x,y,0); gui_frame(); }
             snprintf(n,sizeof n,"80_barra_t%d_p%d",t,p); shot(n); gui_mouse_abs(gw/2,gh/2,0); closeall(); }
         dock_pos_set(0); }
@@ -223,7 +229,7 @@ int main(void){
     /* idiomas: español, quechua sureno, quechua de Huanuco */
     for(int t=0;t<NTEMAS;t++){ tema_aplicar(t,0);
         for(int l=1;l<NIDIOMAS;l++){ char n[64];
-            dock(7); { Win *st=&wins[win_top()]; click(st->x+1+80,st->y+TB+86+18); click(st->x+1+SBW+20+l*186+10,st->y+TB+SOY+408+10); }
+            dock(7); { Win *st=&wins[win_top()]; click(st->x+1+80,st->y+TB+SY0+15); click(st->x+1+SBW+20+l*186+10,st->y+TB+SOY+408+10); }
             if(idioma!=l){ puts("FALLO elegir idioma"); return 1; }
             dock(2); { int x,y; dock_base_center(2,&x,&y); gui_mouse_abs(x,y,0); gui_frame(); }
             snprintf(n,sizeof n,"81_idioma%d_t%d",l,t); shot(n); gui_mouse_abs(gw/2,gh/2,0);
@@ -232,11 +238,25 @@ int main(void){
     if(k_strcmp(trd("Reiniciar"),"Yapay qallay")){ puts("FALLO traduccion"); return 1; }
     idioma=0; cfg_set("idioma","0");
     puts("IDIOMAS OK");
+    /* Ajustes nuevos: Sonido, Fecha y hora (hora manual), Inicio y apagado; animacion de apagado */
+    for(int t=0;t<NTEMAS;t++){ tema_aplicar(t,0); char n[64];
+        dock(7); Win *st=&wins[win_top()];
+        click(st->x+1+80,st->y+TB+SY0+4*SROW+15); snprintf(n,sizeof n,"83_t%d_sonido",t); shot(n);
+        click(st->x+1+80,st->y+TB+SY0+5*SROW+15); { int a0=clk_adj; click(st->x+1+SBW+112+10,st->y+TB+SOY+210+10); if(clk_adj!=((a0+60+720)%1440)-720&&clk_adj!=a0+60){ printf("%d -> %d\n",a0,clk_adj); puts("FALLO hora manual"); return 1; } }
+        T+=110; gui_frame(); snprintf(n,sizeof n,"84_t%d_hora",t); shot(n);
+        click(st->x+1+SBW+408+10,st->y+TB+SOY+210+10); if(clk_adj){ puts("FALLO hora automatica"); return 1; }
+        click(st->x+1+80,st->y+TB+SY0+6*SROW+15); snprintf(n,sizeof n,"85_t%d_inicio",t); shot(n);
+        { uint32_t *snap=malloc((size_t)gw*gh*4); memcpy(snap,bb,(size_t)gw*gh*4);
+          for(int k=0;k<3;k++){ static const int TT[3]={30,110,160}; clip_base(0,0,gw,gh); apagar_frame(k&1,TT[k],snap); gfx_present_rect(0,0,gw,gh); snprintf(n,sizeof n,"86_t%d_apagar%d",t,k); shot_raw(n); }
+          free(snap); }
+        dirty=1; gui_frame(); closeall(); }
+    tema_aplicar(0,0);
+    puts("AJUSTES NUEVOS OK");
     tema_aplicar(0,0);
     /* usuario y contrasena */
     tema_aplicar(0,1);
     dock(7); { Win *st=&wins[win_top()]; int ox=st->x+1, oy=st->y+TB;
-      click(ox+80,oy+86+5*40+18); shot("40_cuenta_vacia");
+      click(ox+80,oy+SY0+8*SROW+15); shot("40_cuenta_vacia");
       click(ox+SBW+20+100,oy+SOY+112+15); typestr("nick\\clave1\\clave1"); shot("41_cuenta_escribiendo"); gui_key('\n');
       if(!cu_user[0]){ puts(cf_msg); puts("FALLO crear usuario"); return 1; }
       shot("42_cuenta_creada"); }
@@ -247,7 +267,7 @@ int main(void){
     dock(3); if(nord){ puts("FALLO el bloqueo deja abrir programas"); return 1; }
     typestr("mala\\"); T+=5; shot("44_bloqueo_error"); if(!bloqueado){ puts("FALLO contrasena mala"); return 1; }
     T+=60; typestr("clave1\\"); if(bloqueado){ puts("FALLO contrasena buena"); return 1; } T+=8; shot("45_desbloqueando"); T+=40; shot("46_desbloqueado");
-    dock(7); { Win *st=&wins[win_top()]; int ox=st->x+1, oy=st->y+TB; click(ox+80,oy+86+5*40+18);
+    dock(7); { Win *st=&wins[win_top()]; int ox=st->x+1, oy=st->y+TB; click(ox+80,oy+SY0+8*SROW+15);
       click(ox+SBW+20+100,oy+SOY+196+15); typestr("clave1"); click(ox+SBW+200+100,oy+SOY+300+15); if(cu_user[0]){ puts(cf_msg); puts("FALLO quitar usuario"); return 1; } shot("47_cuenta_quitada"); }
     closeall();
     puts("SESION OK");
