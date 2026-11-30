@@ -229,7 +229,7 @@ int main(void){
             snprintf(n,sizeof n,"81_idioma%d_t%d",l,t); shot(n); gui_mouse_abs(gw/2,gh/2,0);
             pw_open=1; pw_hov=0; dirty=1; snprintf(n,sizeof n,"82_idioma%d_t%d_apagar",l,t); shot(n); pw_open=0; pw_hov=-1; closeall(); } }
     { char v[8]; cfg_get("idioma",v,sizeof v); if(v[0]!='2'){ puts("FALLO guardar idioma"); return 1; } }
-    if(k_strcmp(trd("Apagar"),"Ushachiy")){ puts("FALLO traduccion"); return 1; }
+    if(k_strcmp(trd("Reiniciar"),"Yapay qallay")){ puts("FALLO traduccion"); return 1; }
     idioma=0; cfg_set("idioma","0");
     puts("IDIOMAS OK");
     tema_aplicar(0,0);

@@ -108,3 +108,11 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
   `dock_layout()` trabaja en eje principal/cruzado; `work_area()` da el area libre para maximizar, ajustar, abrir ventanas e iconos.
 - Ajustes > General > "Idioma": Español / Runasimi (sur) / Runashimi (Huánuco) (cfg `idioma`). Tabla en kernel/idiomas.inc;
   gui.c redefine text()/text_w()... para pasar por `trd()`. Traduccion aproximada: falta revision de hablantes nativos.
+
+## (7) Sonido
+- kernel/hda.c: driver Intel HDA (CORB/RIRB con sondeo, configura el codec solo: pines de salida -> DAC, sin mute, EAPD),
+  anillo DMA de 128 KB a 48 kHz/16 bits/estereo; hda_poll() silencia lo ya sonado. Sin tarjeta: reloj virtual (los videos no se aceleran).
+- kernel64: /dev/dsp (PCM crudo, bloquea si va lleno, ~125 ms de margen) y /dev/snd/controlC0 (ioctl minimos para que libasound vea la tarjeta 0).
+  /etc/asound.conf: pcm.default = plug -> file /dev/dsp. Chrome/Brave sin PulseAudio caen a ALSA y suenan por ahi.
+- Terminal: sonido | sonido prueba | sonido volumen N. Ajustes > Sistema: volumen y "Probar sonido" (cfg volumen).
+- CI: .github/workflows/sonido.yml graba la salida de QEMU en un .wav y la analiza (tools/ci/wavinfo.py).
