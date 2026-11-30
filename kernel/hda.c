@@ -55,8 +55,10 @@ static int send_raw(u32 v,u32 *res){
     u32 t=kticks();
     for(;;){
         int wp=r16(0x58)&0xFF;
-        while(wp!=rirb_rp){ rirb_rp=(rirb_rp+1)%rirb_n; u64 e=rirb[rirb_rp]; if((e>>32)&0x10) continue;   /* respuesta no pedida (jack): se ignora */
+        while(wp!=rirb_rp){ rirb_rp=(rirb_rp+1)%rirb_n; u64 e=rirb[rirb_rp]; w8(0x5D,5);          /* RIRBSTS: algunos controladores (y QEMU) se detienen hasta limpiarlo */
+            if((e>>32)&0x10) continue;                                                               /* respuesta no pedida (jack): se ignora */
             *res=(u32)e; return 0; }
+        if(r8(0x5D)&5) w8(0x5D,5);
         if((int)(kticks()-t)>3) return -1;
         __asm__ volatile("pause");
     }
@@ -157,7 +159,7 @@ static void rings_setup(void){
     w16(0x4A,0x8000); { u32 t=kticks(); while(!(r16(0x4A)&0x8000)&&(int)(kticks()-t)<3) ; }
     w16(0x4A,0); { u32 t=kticks(); while((r16(0x4A)&0x8000)&&(int)(kticks()-t)<3) ; }
     w16(0x48,0); corb_wp=0;
-    w16(0x58,0x8000); rirb_rp=0; w16(0x5A,1);
+    w16(0x58,0x8000); rirb_rp=0; w16(0x5A,0xFF); w8(0x5D,5);
     w8(0x4C,2); w8(0x5C,2); hsleep(2);
 }
 static int stream_setup(void){

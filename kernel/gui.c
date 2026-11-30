@@ -8,6 +8,7 @@
 #include "fs.h"
 #include "html.h"
 #include "net.h"
+#include "hda.h"
 #include "disk.h"
 #include "zip.h"
 #include "idiomas.inc"                                            /* español / quechua sureño / quechua de Huánuco */
@@ -1513,6 +1514,10 @@ static void draw_window(int wi,int focused){
             b[0]=0; cat(b,96,"Tiempo encendido: "); cat_int(b,96,(int)(kticks()/6000)); cat(b,96," min"); text(cx+20,oy+104,b,C_DIM);
             { char nb[90]; net_info(nb,sizeof nb); text(cx+20,oy+126,nb,C_DIM); }
             b[0]=0; cat(b,96,"Disco: "); if(disk_init()==0){ cat(b,96,disk_kind()); cat(b,96,", "); cat(b,96,kngfs_active()?"guardando datos":"sin usar"); } else cat(b,96,"ninguno"); text(cx+20,oy+148,b,C_DIM);
+            text_bold(cx+20,oy+190,"Sonido",C_TXT); text(cx+90,oy+190,hda_desc(),hda_ready()?C_DIM:C_WARN);
+            button(cx+20,oy+216,28,26,"-",0); button(cx+56,oy+216,28,26,"+",0);
+            b[0]=0; cat(b,96,"Volumen"); text(cx+96,oy+221,b,C_TXT); { int vw=text_w("Volumen")+104; meter(cx+vw,oy+224,120,10,hda_volume()); b[0]=0; cat_int(b,96,hda_volume()); cat(b,96,"%"); text(cx+vw+130,oy+221,b,C_DIM); }
+            button(cx+20,oy+252,170,26,"Probar sonido",1);
             button(cx+20,cy+ch-44,110,28,"Reiniciar",0); button(cx+264,cy+ch-44,230,28,"Buscar actualizaciones",0); button(cx+142,cy+ch-44,110,28,"Apagar",0);
         }
         break; }
@@ -1830,6 +1835,8 @@ static void settings_click(int lx,int ly,int cw,int ch){
         if(in_rect(lx,ly,20,ch-44,110,28)) kreboot();
         else if(in_rect(lx,ly,142,ch-44,110,28)) khalt();
         else if(in_rect(lx,ly,264,ch-44,230,28)) run_in_terminal("actualizar");
+        else if(in_rect(lx,ly-SOY,20,216,28,26)||in_rect(lx,ly-SOY,56,216,28,26)){ char b[8]=""; hda_set_volume(hda_volume()+(lx>=56?10:-10)); cat_int(b,8,hda_volume()); cfg_set("volumen",b); dirty=1; }
+        else if(in_rect(lx,ly-SOY,20,252,170,26)) run_quiet("sonido prueba");
     }
 }
 static void browser_click(Win *w,int lx,int ly,int cw,int ch){

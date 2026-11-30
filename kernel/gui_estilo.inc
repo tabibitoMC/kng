@@ -87,6 +87,7 @@ static void ajustes_guardados(void){                               /* tema, acen
     if(cfg_get("widgets",v,sizeof v)) widgets_on=v[0]!='0';
     if(cfg_get("iconos",v,sizeof v)) iconos_on=v[0]!='0';
     if(cfg_get("cursor",v,sizeof v)) cursor_big=v[0]=='1';
+    if(cfg_get("volumen",v,sizeof v)){ int x=0; for(char *q=v;*q>='0'&&*q<='9';q++) x=x*10+(*q-'0'); hda_set_volume(x); }
     if(cfg_get("barra",v,sizeof v)&&v[0]>='0'&&v[0]<='3') dock_pos=v[0]-'0';
     if(cfg_get("idioma",v,sizeof v)&&v[0]>='0'&&v[0]<'0'+NIDIOMAS) idioma=v[0]-'0';
 }
