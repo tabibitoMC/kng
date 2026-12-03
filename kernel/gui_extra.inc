@@ -2,10 +2,11 @@
  * Atajos: tecla Windows = menu Inicio, Alt+Tab = cambiar de ventana, Alt+F4 = cerrar, Impr Pant = captura en /Imagenes. */
 
 /* ---------------- avisos (esquina superior derecha, 3 s) ---------------- */
-static char ts_msg[96]; static uint32_t ts_t; static FsNode *ts_file;
+static char ts_msg[96]; static uint32_t ts_t; static FsNode *ts_file; static const char *ts_cmd;
 static void toast_geom(int *x,int *y,int *w,int *h){ int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah); *w=k_max(260,text_w(ts_msg)+70); *h=50; *x=ax+aw-*w-14; *y=ay+12; }
 static void toast_mark(void){ int x,y,w,h; toast_geom(&x,&y,&w,&h); dmark(x-10,y-10,w+40,h+24); }
-static void toast(const char *m,FsNode *f){ if(ts_t) toast_mark(); k_strcpy(ts_msg,m,sizeof ts_msg); ts_file=f; ts_t=kticks()|1; toast_mark(); }
+static void toast(const char *m,FsNode *f){ if(ts_t) toast_mark(); k_strcpy(ts_msg,m,sizeof ts_msg); ts_file=f; ts_cmd=0; ts_t=kticks()|1; toast_mark(); }
+static void toast_cmd(const char *m,const char *cmd){ toast(m,0); ts_cmd=cmd; }       /* al hacer clic: ese comando en la terminal */
 static void toast_tick(uint32_t t){
     if(!ts_t) return;
     int e=(int)(t-ts_t); if(e>330){ toast_mark(); ts_t=0; return; }
@@ -24,7 +25,17 @@ static void toast_draw(void){
 static int toast_click(void){
     if(!ts_t) return 0;
     int x,y,w,h; toast_geom(&x,&y,&w,&h); if(!in_rect(mx,my,x,y,w,h)) return 0;
-    FsNode *f=ts_file; toast_mark(); ts_t=0; if(f) open_file(f); return 1;
+    FsNode *f=ts_file; const char *c=ts_cmd; toast_mark(); ts_t=0; if(f) open_file(f); else if(c) run_in_terminal(c); return 1;
+}
+
+/* ---------------- programas de Windows (.exe): capa de compatibilidad con Wine ---------------- */
+static void windows_open(FsNode *n){
+    FsNode *w=fs_resolve(fs_root(),"/usr/bin/wine");
+    if(!w){ toast_cmd("Para abrir programas de Windows instala la capa de Windows (clic aqui)","instalar wine"); return; }
+    char p[160]; fs_path(n,p,sizeof p);
+    char c[220]="abrir windows \""; cat(c,sizeof c,p); cat(c,sizeof c,"\"");
+    launch_set(n->name); run_quiet(c);
+    if(!fs_resolve(fs_root(),"/root/.wine/drive_c")) toast("Preparando el disco C: de Windows (solo la primera vez)",0);
 }
 
 /* ---------------- destello de la captura ---------------- */
@@ -217,7 +228,7 @@ static void sm_launch(int i){
     SmIt *s=&sm_it[i]; sm_toggle();
     if(s->kind==0) open_app(DOCK_APP[s->idx]);
     else if(s->kind==1){ char c[80]="abrir "; cat(c,sizeof c,PAPPS[s->idx].cmd); launch_set(PAPPS[s->idx].name); run_quiet(c); }
-    else { char c[100]="abrir "; cat(c,sizeof c,dapps[s->idx].exec); launch_set(dapps[s->idx].name); run_quiet(c); }
+    else { char c[260]="abrir "; cat(c,sizeof c,dapps[s->idx].exec); launch_set(dapps[s->idx].name); run_quiet(c); }
     dirty=1;
 }
 static void sm_draw(void){ if(sm_open) sm_layout(1,0,0); }

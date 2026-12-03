@@ -275,6 +275,16 @@ int main(void){
       fondo_imagen(cap); if(wall_i!=WALL_IMG){ puts("FALLO fondo propio"); return 1; } T+=400; gui_frame(); closeall(); shot("92_fondo_propio");
       tema_aplicar(0,0); }
     puts("INICIO, CAPTURAS Y VISOR OK");
+    /* capa de Windows: .exe sin Wine -> aviso para instalar; con Wine -> se abre y aparece el disco C: en Archivos */
+    { FsNode *dk=fs_resolve(fs_root(),"/Escritorio"); FsNode *exe=fs_create(dk,"juego.exe","MZ",2);
+      open_file(exe); T+=30; gui_frame(); if(!ts_t||!ts_cmd){ puts("FALLO aviso de Windows"); return 1; } shot("93_exe_sin_wine");
+      FsNode *ub=fs_resolve(fs_root(),"/usr"); if(!ub) ub=fs_mkdir(fs_root(),"usr"); FsNode *bn=fs_find(ub,"bin"); if(!bn) bn=fs_mkdir(ub,"bin"); fs_create(bn,"wine","#!",2);
+      FsNode *rt=fs_find(fs_root(),"root"); if(!rt) rt=fs_mkdir(fs_root(),"root"); FsNode *wn=fs_mkdir(rt,".wine"); FsNode *dc=fs_mkdir(wn,"drive_c"); fs_mkdir(dc,"windows"); fs_mkdir(dc,"Program Files");
+      T+=400; gui_frame(); open_file(exe); T+=30; gui_frame();
+      dock(2); Win *f=&wins[win_top()]; int cx,cy,cw,ch; crect(f,&cx,&cy,&cw,&ch); click(cx+40,cy+40+7*32+12); T+=20; gui_frame();
+      if(!f->dir||k_strcmp(f->dir->name,"drive_c")){ puts("FALLO lugar Windows (C:)"); return 1; } shot("94_disco_c");
+      closeall(); }
+    puts("WINDOWS OK");
     tema_aplicar(0,0);
     /* usuario y contrasena */
     tema_aplicar(0,1);

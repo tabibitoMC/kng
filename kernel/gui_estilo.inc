@@ -461,19 +461,21 @@ static void sel_row(int x,int y,int w,int h){                      /* fila elegi
     else rrect(x,y,w,h,5,ACCENT,255);
 }
 static uint32_t sel_txt(void){ return ESTILO==2?0xffffff:C_TXT; }
-static const char *FMP_L[7]={"Inicio","Escritorio","Documentos","Imagenes","Programas","Sistema","Papelera"};
-static const char *FMP_P[7]={"/","/Escritorio","/Documentos","/Imagenes","/Programas","/Sistema",0};
+#define NFMP 8
+static const char *FMP_L[NFMP]={"Inicio","Escritorio","Documentos","Imagenes","Programas","Sistema","Papelera","Windows (C:)"};
+static const char *FMP_P[NFMP]={"/","/Escritorio","/Documentos","/Imagenes","/Programas","/Sistema",0,"/root/.wine/drive_c"};   /* C: de la capa de Windows (si esta instalada) */
 static FsNode *trash_dir(void);
 static FsNode *fm_place(int i){ return FMP_P[i]?fs_resolve(fs_root(),FMP_P[i]):trash_dir(); }
-static FsNode *fm_place_at(int ly){ if(ly<40) return 0; int i=(ly-40)/32; if(i>=7) return 0; FsNode *d=fm_place(i); return d&&d->dir?d:0; }
+static FsNode *fm_place_at(int ly){ if(ly<40) return 0; int i=(ly-40)/32; if(i>=NFMP) return 0; FsNode *d=fm_place(i); return d&&d->dir?d:0; }
 static void fm_sidebar(Win *w,int cx,int cy,int ch){
     side_bg(cx,cy,FMS,ch);
     text_bold(cx+14,cy+14,"Lugares",ESTILO==0?0x2a5a8a:C_DIM);
-    for(int i=0;i<7;i++){ FsNode *d=fm_place(i); if(!d||!d->dir) continue; int y=cy+40+i*32, sel=d==w->dir;
+    for(int i=0;i<NFMP;i++){ FsNode *d=fm_place(i); if(!d||!d->dir) continue; int y=cy+40+i*32, sel=d==w->dir;
         if(sel) sel_row(cx+6,y,FMS-12,28);
         int ix=cx+14, iy=y+5;
         if(i==0) crown(ix,iy+2,20,0xe9c46a,ACCENT,255);
         else if(i==6){ uint32_t tc=ESTILO==0?0x6b8db0:0xa0a0a8; rrect(ix+3,iy+4,14,14,2,tc,255); fill(ix+1,iy+2,18,2,tc,255); fill(ix+7,iy,6,2,tc,255); }
+        else if(i==7){ for(int q=0;q<4;q++) rrect(ix+(q&1)*10,iy+2+(q>>1)*9,9,8,1,(const uint32_t[]){0xf25022,0x7fba00,0x00a4ef,0xffb900}[q],255); }   /* Windows */
         else { static const uint32_t FC[6]={0,0x3b82f6,0xf5b83d,0x22c55e,0xa855f7,0x8a8fa8}; rrect(ix,iy+2,9,5,2,mix(FC[i],0x000000,40),255); rrect(ix,iy+5,20,13,3,FC[i],255); fill(ix+3,iy+9,14,1,0xffffff,90); }
         text(cx+42,y+6,FMP_L[i],sel?sel_txt():C_TXT); }
 }

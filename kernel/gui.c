@@ -295,12 +295,13 @@ static const PApp PAPPS[]={
     {"LibreOffice","Textos, hojas y mas","libreoffice","instalar libreoffice","/usr/bin/libreoffice",0x22c55e},
     {"OpenOffice","Textos, hojas y mas","openoffice","instalar openoffice","/opt/openoffice4/program/soffice",0x38bdf8},
     {"Terminal X","Terminal con ventana de X","xterm","instalar xterm","/usr/bin/xterm",0x8a8fa8},
+    {"Windows (Wine)","Programas .exe de Windows","windows explorer","instalar wine","/usr/bin/wine",0x0078d4},
 };
 #define NPAPPS ((int)(sizeof PAPPS/sizeof *PAPPS))
 static int papp_installed(int i){ FsNode *f=fs_resolve(fs_root(),PAPPS[i].path); return f&&!f->dir; }
 /* Los demas programas con ventana que trae Debian: se leen de /usr/share/applications (archivos .desktop: Name= y Exec=). */
 #define NDAPPS 64
-typedef struct { char name[30], exec[80]; } DApp;
+typedef struct { char name[30], exec[200]; } DApp;
 static DApp dapps[NDAPPS]; static int ndapps; static uint32_t dapps_gen=0xffffffffu;
 static int desk_cmp(const char *a,const char *b,int n){ for(int i=0;i<n;i++) if(a[i]!=b[i]) return 1; return 0; }
 static int ci_find(const char *h,int hl,const char *n);
@@ -312,12 +313,18 @@ static int desk_line(const char *d,int n,const char *key,char *out,int max){   /
         i=e+1; }
     return 0;
 }
+static void dapps_dir(FsNode *d,int depth);
 static void dapps_scan(void){
     uint32_t g=fs_gen(); if(g==dapps_gen) return; dapps_gen=g; ndapps=0;
-    FsNode *d=fs_resolve(fs_root(),"/usr/share/applications"); if(!d||!d->dir) return;
+    dapps_dir(fs_resolve(fs_root(),"/usr/share/applications"),0);
+    dapps_dir(fs_resolve(fs_root(),"/root/.local/share/applications/wine"),0);   /* programas de Windows instalados con la capa de Windows */
+}
+static void dapps_dir(FsNode *d,int depth){
+    if(!d||!d->dir||depth>4) return;
     for(FsNode *f=d->child;f&&ndapps<NDAPPS;f=f->next){
+        if(f->dir){ dapps_dir(f,depth+1); continue; }
         int l=k_strlen(f->name); if(f->dir||l<9||k_strcmp(f->name+l-8,".desktop")||!f->data) continue;
-        char v[96]; DApp *a=&dapps[ndapps];
+        char v[200]; DApp *a=&dapps[ndapps];
         if(desk_line(f->data,f->size,"NoDisplay",v,sizeof v)&&!k_strcmp(v,"true")) continue;
         if(desk_line(f->data,f->size,"Terminal",v,sizeof v)&&!k_strcmp(v,"true")) continue;
         if(desk_line(f->data,f->size,"Type",v,sizeof v)&&k_strcmp(v,"Application")) continue;
@@ -339,7 +346,7 @@ static void run_in_terminal(const char *cmd){          /* si la terminal esta oc
     for(const char *q=cmd;*q;q++) gui_key((unsigned char)*q);
     gui_key('\n'); }
 void gui_open_installer(void){ run_in_terminal("instalar-sistema"); }
-static void run_quiet(const char *cmd){ char l[160]; k_strcpy(l,cmd,sizeof l); term_target=0; kcon_hook=0; kshell_exec(l); }
+static void run_quiet(const char *cmd){ char l[300]; k_strcpy(l,cmd,sizeof l); term_target=0; kcon_hook=0; kshell_exec(l); }
 static Win *open_app(int type){
     if(!open_new) for(int i=0;i<nord;i++){ Win *e=&wins[order[i]]; if(e->type==type && type!=A_VIEWER){ if(e->minim){ e->minim=0; e->aopen=1; e->at0=kticks(); } focus(order[i]); return e; } }
     int wi=-1; for(int i=0;i<MAXW;i++) if(!wins[i].used){ wi=i; break; }
@@ -374,7 +381,7 @@ static Win *open_app(int type){
 static int ext_is(const FsNode *f,const char *e);
 static const char *ext_of(const char *n);
 static void run_quiet(const char *cmd);
-static int img_ext(const FsNode *n); static int viewer_open(FsNode *n); static void viewer_draw(Win *w,int cx,int cy,int cw,int ch);
+static int img_ext(const FsNode *n); static int viewer_open(FsNode *n); static void windows_open(FsNode *n); static void viewer_draw(Win *w,int cx,int cy,int cw,int ch);
 static int linux_open(FsNode *n){                                  /* 1 si se abrio con un programa de Linux */
     static const char *OFI[]={"odt","ods","odp","doc","docx","xls","xlsx","ppt","pptx","rtf",0}, *WEB[]={"pdf","svg","webp",0}, *IMG[]={"png","jpg","jpeg","gif","bmp",0};
     static const char *P_OFI[][2]={{"/usr/bin/libreoffice","libreoffice"},{"/opt/openoffice4/program/soffice","openoffice"},{0,0}};
@@ -397,6 +404,8 @@ static void open_file(FsNode *n){
         Win *b=open_app(A_BROWSER); char u[192]="file://"; char p[80]; fs_path(n,p,sizeof p); cat(u,sizeof u,p); if(b) nav(b,u,1);
     } else if(n->size<NOTEMAX && (ext_is(n,"txt")||ext_is(n,"md")||ext_is(n,"sh")||ext_is(n,"py")||ext_is(n,"c")||ext_is(n,"h")||ext_is(n,"json")||ext_is(n,"css")||ext_is(n,"js")||ext_is(n,"csv")||ext_is(n,"conf")||ext_is(n,"cfg")||ext_is(n,"log")||(!*ext_of(n->name)&&(!n->size||n->data[0]!=0x7f)))){
         Win *nw=open_app(A_NOTES); if(nw){ nw->file=n; nw->nlen=n->size; if(n->size) memcpy(nw->note,n->data,(size_t)n->size); nw->note[nw->nlen]=0; nw->nstat[0]=0; set_title(nw,n->name); dirty=1; }
+    } else if(ext_is(n,"exe")||ext_is(n,"msi")||ext_is(n,"bat")){   /* programa de Windows: capa de Windows (Wine) */
+        windows_open(n);
     } else if(img_ext(n)&&viewer_open(n)){                          /* PNG y BMP: visor propio */
     } else if(linux_open(n)){                                       /* documentos de oficina, PDF, imagenes...: con un programa de Linux instalado */
     } else { Win *v=open_app(A_VIEWER); if(v){ v->file=n; v->scroll=0; set_title(v,n->name); } }
@@ -1988,7 +1997,7 @@ static void app_click(Win *w,int lx,int ly){
             if(in_rect(lx,ly,x,y,cwid,66)){ if(papp_installed(i)){ char c[80]="abrir "; cat(c,sizeof c,PAPPS[i].cmd); launch_set(PAPPS[i].name); run_quiet(c); } else run_in_terminal(PAPPS[i].inst); dirty=1; return; } }
             dapps_scan(); int y0=64+((NPAPPS+1)/2)*76+6, cols=3, bw=(cw-32-(cols-1)*8)/cols;
             for(int i=w->scroll*cols;i<ndapps;i++){ int r=i/cols-w->scroll, x=16+(i%cols)*(bw+8), y=y0+24+r*34;
-                if(in_rect(lx,ly,x,y,bw,30)){ char c[100]="abrir "; cat(c,sizeof c,dapps[i].exec); launch_set(dapps[i].name); run_quiet(c); dirty=1; return; } } }
+                if(in_rect(lx,ly,x,y,bw,30)){ char c[260]="abrir "; cat(c,sizeof c,dapps[i].exec); launch_set(dapps[i].name); run_quiet(c); dirty=1; return; } } }
         break;
     default: break;
     }
