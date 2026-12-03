@@ -36,8 +36,11 @@ if [ -f build/debian.cpio.gz ]; then
 else DEBIAN=0; echo "[aviso] sin Debian (para incluirlo:  KNG_DEBIAN=1 bash tools/build-iso.sh )."; fi
 python3 tools/check-mb.py build/iso/boot/*.elf
 # Menu de arranque: los 4 modos (64/32 bits, grafico/texto) siempre; con Debian, ademas las entradas con Debian.
-# Resolucion: primero 1920x1080 y, si la tarjeta no la tiene, la siguiente de la lista. En UEFI se usa la del firmware.
-VIDEO='if [ "$grub_platform" = efi ]; then set gfxpayload=keep; elif [ -n "$kng_res" ]; then set gfxpayload=$kng_res; else set gfxpayload=1920x1080x32,1600x900x32,1366x768x32,1280x1024x32,1280x720x32,1024x768x32,800x600x32,1920x1080x24,1366x768x24,1280x1024x24,1024x768x24,800x600x24; fi'
+# Resolucion: la NATIVA del monitor (UEFI: la mayor que ofrece el firmware; BIOS: la del EDID) al encender la consola grafica de GRUB, y se mantiene
+# al arrancar (gfxpayload=keep). Si la consola grafica no se pudo encender (BIOS viejo), la lista de siempre.
+# Asi un monitor 1920x1080 ya no queda en 1024x768 estirado (antes en UEFI se usaba la del firmware, que suele ser baja).
+LISTA=1920x1080x32,1600x900x32,1366x768x32,1280x1024x32,1280x720x32,1024x768x32,800x600x32,1920x1080x24,1366x768x24,1280x1024x24,1024x768x24,800x600x24
+VIDEO='if [ -n "$kng_res" ]; then set gfxpayload=$kng_res; elif [ "$kng_gfx" = 1 ]; then set gfxpayload=keep; elif [ "$grub_platform" = efi ]; then set gfxpayload=keep; else set gfxpayload='$LISTA'; fi'
 TEXTO='set gfxpayload=text'
 R64=""; [ "$ROOTFS" = 1 ] && R64="    module /boot/rootfs.cpio"
 DEB="    module /boot/debian.cpio.gz
@@ -49,6 +52,11 @@ entrada(){ # titulo kernel modulos video
   echo 'set default=0'
   echo 'insmod all_video'
   echo 'insmod gzio'
+  echo 'insmod gfxterm'
+  echo 'insmod font'
+  # UEFI: la lista del firmware (GOP) ya trae solo lo que el monitor acepta -> la mas grande. BIOS: la preferida del monitor (EDID).
+  echo 'if [ -n "$kng_res" ]; then set gfxmode=$kng_res; elif [ "$grub_platform" = efi ]; then set gfxmode=2560x1440,1920x1200,1920x1080,1680x1050,1600x900,1440x900,1366x768,1360x768,1280x1024,1280x800,1280x720,1024x768,auto; else set gfxmode=auto; fi'
+  echo 'if loadfont unicode; then if terminal_output gfxterm; then set kng_gfx=1; fi; fi'
   if [ "$DEBIAN" = 1 ]; then
     entrada "Virú OS - 64 bits con Debian (grafico)" kng-kernel64.elf "$DEB" "$VIDEO"
     entrada "Virú OS - 64 bits con Debian (modo texto)" kng-kernel64-text.elf "$DEB" "$TEXTO"
@@ -58,7 +66,7 @@ entrada(){ # titulo kernel modulos video
   entrada "Virú OS - 64 bits (modo texto)" kng-kernel64-text.elf "$R64" "$TEXTO"
   entrada "Virú OS - 32 bits (modo texto)" kng-kernel-text.elf "" "$TEXTO"
   echo 'submenu "Resolucion de pantalla (elige una y vuelve al menu)" {'
-  for r in 1920x1080x32 1600x900x32 1366x768x32 1280x1024x32 1280x720x32 1024x768x32 800x600x32; do
+  for r in 3840x2160x32 2560x1440x32 1920x1080x32 1600x900x32 1366x768x32 1280x1024x32 1280x720x32 1024x768x32 800x600x32; do
     printf '  menuentry "%s" { set kng_res=%s; export kng_res; configfile /boot/grub/grub.cfg }\n' "$r" "$r"
   done
   echo '}'
@@ -70,7 +78,7 @@ if [ "$KNG_SIN_INSTALADOR" != 1 ] && bash tools/mkdisk.sh; then
 import os
 p='build/iso/boot/grub/grub.cfg'; s=open(p).read()
 e=("menuentry \"INSTALAR Virú OS en el disco duro de esta PC\" {\n"
-   "    if [ \"$grub_platform\" = efi ]; then set gfxpayload=keep; else set gfxpayload=1024x768x32,1280x1024x32,1366x768x32,800x600x32,1024x768x24,800x600x24; fi\n"
+   "    if [ \"$kng_gfx\" = 1 -o \"$grub_platform\" = efi ]; then set gfxpayload=keep; else set gfxpayload=1024x768x32,1280x1024x32,1366x768x32,800x600x32,1024x768x24,800x600x24; fi\n"
    "    echo \"Cargando el instalador (puede tardar 1 o 2 minutos)...\"\n"
    "    multiboot /boot/kng-kernel64.elf instalador\n"
    + ("    module /boot/debian.cpio.gz\n    module /boot/kng-extra.cpio\n" if os.environ.get("DEBIAN")=="1" else "") +

@@ -1187,6 +1187,7 @@ static int bga_ok(void){ uint16_t id=bga_r(0); return id>=0xB0C0&&id<=0xB0C5&&fb
 #endif
 static const int RES[][2]={{800,600},{1024,768},{1280,720},{1280,1024},{1366,768},{1600,900},{1920,1080}};
 #define NRES 7
+static void screen_fit(int ow,int oh); static int fb_pitch0;
 static int set_resolution(int w,int h){
     if(!bga_ok()) return -1;
     if(w==gw&&h==gh) return 0;
@@ -1195,7 +1196,13 @@ static int set_resolution(int w,int h){
     int ow=gw, oh=gh;
     bga_w(4,0); bga_w(1,(uint16_t)w); bga_w(2,(uint16_t)h); bga_w(3,32); bga_w(4,0x41);
     if(bga_r(1)!=w||bga_r(2)!=h||gfx_resize(fb_front,w,h,w*4)){ kfree(nwall); bga_w(4,0); bga_w(1,(uint16_t)ow); bga_w(2,(uint16_t)oh); bga_w(3,32); bga_w(4,0x41); return -4; }
-    kfree(wall); wall=nwall; build_wall();
+    kfree(wall); wall=nwall; fb_pitch0=w*4;
+    char r[16]=""; cat_int(r,16,w); cat(r,16,"x"); cat_int(r,16,h); cfg_set("resolucion",r);
+    screen_fit(ow,oh); return 0;
+}
+static void screen_fit(int ow,int oh){                               /* tras cambiar resolucion o escala: todo dentro de la pantalla nueva */
+    int w=gw, h=gh; (void)oh;
+    build_wall();
     for(int i=0;i<MAXW;i++) if(wins[i].used){ Win *v=&wins[i];
         if(v->w>w) v->w=w;
         if(v->h>h-BARH) v->h=h-BARH;
@@ -1210,8 +1217,15 @@ static int set_resolution(int w,int h){
         if(o->x<0) o->x=0; }
     if(mx>=w) mx=w-1;
     if(my>=h) my=h-1;
-    char r[16]=""; cat_int(r,16,w); cat(r,16,"x"); cat_int(r,16,h); cfg_set("resolucion",r);
-    dsk_sync(); dirty=1; cursor_dirty=1; return 0;
+    { int ax,ay,aw,ah; work_area(&ax,&ay,&aw,&ah); for(int i=0;i<MAXW;i++) if(wins[i].used&&wins[i].maxed) win_set_max(&wins[i],ax,ay,aw,ah); }
+    dsk_sync(); dirty=1; cursor_dirty=1;
+}
+static void set_escala(int p){                                       /* Ajustes > Pantalla > Escala: 0 auto, 1 = 100 %, 2 = 200 % */
+    int ow=gw, oh=gh; char b[4]={(char)('0'+p),0}; cfg_set("escala",b);
+    gfx_set_scale_pref(p);
+    if(gfx_resize(fb_front,gfx_phys_w(),gfx_phys_h(),fb_pitch0)) return;
+    if(gw!=ow||gh!=oh) screen_fit(ow,oh);
+    dirty=1;
 }
 static void draw_window(int wi,int focused){
     Win *w=&wins[wi]; int x=w->x,y=w->y; int focused_cursor=focused;
@@ -1448,9 +1462,14 @@ static void draw_window(int wi,int focused){
             } else {
                 text(cx+20,oy+42,"En este equipo la resolucion la pone el menu de arranque:",C_DIM);
                 text(cx+20,oy+64,"al encender, entra en \"Resolucion de pantalla\", elige una",C_DIM);
-                text(cx+20,oy+84,"y luego arranca Virú OS. Por defecto usa la mayor",C_DIM);
-                text(cx+20,oy+104,"disponible hasta 1920 x 1080.",C_DIM);
+                text(cx+20,oy+84,"y luego arranca Virú OS. Por defecto usa la del",C_DIM);
+                text(cx+20,oy+104,"monitor (su resolucion nativa).",C_DIM);
             }
+            { int sc=gfx_scale(), pw=gfx_phys_w(), ph=gfx_phys_h(); char e[96]="Escala de la interfaz";
+              text_bold(cx+20,oy+350,e,C_TXT); e[0]=0; cat(e,96,"Monitor: "); cat_int(e,96,pw); cat(e,96," x "); cat_int(e,96,ph); cat(e,96,sc==2?"  (todo al doble, 200%)":"  (100%)"); text(cx+200,oy+350,e,C_DIM);
+              static const char *EL[3]={"Automatica","100%","200% (2K / 4K)"}; char v[4]; int pref=cfg_get("escala",v,sizeof v)?v[0]-'0':0;
+              for(int i=0;i<3;i++) button(cx+20+i*170,oy+374,160,28,EL[i],pref==i);
+              if(pw<1600||ph<1000) text(cx+20,oy+410,"200% necesita un monitor de 1600 x 1000 o mas.",C_DIM); }
             text_bold(cx+20,oy+196,"Estilo visual",C_TXT);
             text(cx+140,oy+196,"(ventanas, barra, dock y fondo)",C_DIM);
             for(int i=0;i<NTEMAS;i++) tema_card(i,cx+20+i*196,oy+226,i==tema);
@@ -1834,7 +1853,8 @@ static void settings_click(int lx,int ly,int cw,int ch){
         else for(int i=0;i<NIDIOMAS;i++) if(in_rect(lx,y,20+i*186,408,176,26)){ char b[4]={(char)('0'+i),0}; idioma=i; cfg_set("idioma",b); dirty=1; }
     } else if(set_tab==1){
         if(bga_ok()) for(int i=0;i<NRES;i++) if(in_rect(lx,y,20+(i%3)*160,70+(i/3)*36,150,28)){ set_resolution(RES[i][0],RES[i][1]); return; }
-        for(int i=0;i<NTEMAS;i++) if(in_rect(lx,y,20+i*196,226,180,130)){ if(tema!=i) tema_aplicar(i,1); return; }
+        for(int i=0;i<NTEMAS;i++) if(in_rect(lx,y,20+i*196,226,180,110)){ if(tema!=i) tema_aplicar(i,1); return; }
+        for(int i=0;i<3;i++) if(in_rect(lx,y,20+i*170,374,160,28)){ set_escala(i); return; }
     } else if(set_tab==2){
         int dy=206;
         if(in_rect(lx,y,20,dy+104,260,28)&&disk_init()==0){
@@ -2162,6 +2182,7 @@ void gui_key(int c){
 void gui_storage_ready(void){
     (void)kngfs_mount(); fs_track=1;
     { char kv[16]; if(cfg_get("teclado",kv,sizeof kv)){ int l=layout_from_name(kv); if(l>=0) kbd_set_layout(l); } }
+    { char e[4]; if(cfg_get("escala",e,sizeof e)&&e[0]>='1'&&e[0]<='2') set_escala(e[0]-'0'); }
     { char r[16]; if(cfg_get("resolucion",r,sizeof r)){ int w=0,h=0; const char *q=r; while(*q>='0'&&*q<='9') w=w*10+(*q++-'0'); if(*q=='x') q++; while(*q>='0'&&*q<='9') h=h*10+(*q++-'0'); if(w>=640&&h>=480&&(w!=gw||h!=gh)) set_resolution(w,h); } }
     ajustes_guardados();
     { char u[28], h[8]; if(cfg_get("usuario",u,sizeof u)&&u[0]&&cfg_get("clave",h,sizeof h)&&h[0]){ k_strcpy(cu_user,u,sizeof cu_user); bloqueado=1; lk_t0=kticks(); } }   /* con usuario: pide la contrasena */
@@ -2171,12 +2192,12 @@ void gui_storage_ready(void){
 }
 int gui_init(uint32_t *fb,int w,int h,int pitch_bytes){
     if(gfx_init(fb,w,h,pitch_bytes)) return -1;
-    fb_front=fb; fb_bpp0=pitch_bytes>=w*4?32:24;
+    fb_front=fb; fb_bpp0=pitch_bytes>=w*4?32:24; fb_pitch0=pitch_bytes;
     wall=kmalloc((size_t)w*h*4); if(!wall) return -1;
     if(!wins){ wins=kmalloc(sizeof(Win)*MAXW); if(!wins) return -1; memset(wins,0,sizeof(Win)*MAXW); }
     if(!fs_root()){ fs_init(); }
     build_wall();
-    dobj_init(); mx=w/2; my=h/2; dirty=1; cursor_dirty=1; clk_next=0;
+    dobj_init(); mx=gw/2; my=gh/2; dirty=1; cursor_dirty=1; clk_next=0;
     kproc_done=term_done;
     boot_on=1; boot_t0=kticks();                                  /* animacion de inicio (Peru) */
     return 0;

@@ -123,3 +123,10 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
 - apagar(reboot): animacion (apagar_frame) + melodia hda_chime(2), luego guarda y apaga/reinicia. Lo usan el menu de apagado y Ajustes.
 - hda_chime(0/1/2): melodias pentatonicas al encender, al entrar y al apagar, generadas de a poco en hda_poll (no bloquean).
 - Pantalla de inicio de sesion (lock_draw): noche andina con auroras, estrellas, cordillera, el pilco y "Virú OS" con brillo; entra deslizandose (lk_t0).
+
+## (9) Resolucion en PC reales
+- GRUB (tools/build-iso.sh, lo mismo queda en el disco instalado): enciende la consola grafica (gfxterm) con la resolucion del monitor
+  (UEFI: la mayor de la lista del firmware; BIOS: gfxmode=auto = EDID) y arranca con gfxpayload=keep. Antes en UEFI quedaba la del
+  firmware (a menudo 1024x768 estirado). El submenu "Resolucion de pantalla" sigue funcionando (kng_res) y suma 2560x1440 y 3840x2160.
+- gfx.c: escala 2x automatica desde 2400x1350 (2K/4K): gw/gh = tamano logico, gfx_present_rect duplica cada pixel. Ajustes > Pantalla >
+  "Escala de la interfaz" (Automatica / 100% / 200%, cfg escala). screen_fit() reacomoda ventanas e iconos tras cambiar resolucion o escala.

@@ -3,7 +3,8 @@
 #include "kng.h"
 extern int gw, gh;                 /* tamano de pantalla */
 extern uint32_t *bb;               /* backbuffer gw*gh, formato 0x00RRGGBB */
-int  gfx_init(uint32_t *front, int w, int h, int pitch_bytes);   /* 0 ok */
+int  gfx_init(uint32_t *front, int w, int h, int pitch_bytes);   /* 0 ok; en 2K/4K la interfaz se dibuja a la mitad y se dobla (gw/gh = tamano logico) */
+int  gfx_scale(void); void gfx_set_scale_pref(int p); int gfx_phys_w(void); int gfx_phys_h(void);
 void gfx_set_bpp(int bpp);
 int  gfx_resize(uint32_t *front,int w,int h,int pitch_bytes);                                         /* 32 (normal) o 24 */
 void gfx_present(void);

@@ -338,5 +338,14 @@ int main(void){
       T+=40; gui_frame(); shot("64_brave_movida");
       fs_create(tm,".kng-xwin","kngx 1\n",7); T+=10; gui_frame(); T+=30; gui_frame();
       puts("MARCO PROPIO OK"); }
+    /* pantalla 2K: la interfaz se dibuja a 1280x720 y se dobla */
+    { uint32_t *fb2=calloc((size_t)2560*1440,4); kfree(wall); wall=malloc((size_t)2560*1440*4); fb_front=fb2; fb_pitch0=2560*4;
+      gfx_resize(fb2,2560,1440,2560*4); screen_fit(1024,768); dirty=1; T+=50; gui_frame();
+      if(gw!=1280||gh!=720||gfx_scale()!=2){ puts("FALLO escala 2K"); return 1; }
+      int bad=0; for(int y=0;y<720;y+=37) for(int x=0;x<1280;x+=41){ uint32_t c=bb[y*1280+x]; if(fb2[(y*2)*2560+x*2]!=c||fb2[(y*2+1)*2560+x*2+1]!=c) bad++; }
+      if(bad>40){ printf("%d\n",bad); puts("FALLO copia al doble"); return 1; }
+      char p[160]; snprintf(p,sizeof p,"%s/90_pantalla_2k.ppm",getenv("OUTDIR")?getenv("OUTDIR"):"/tmp"); FILE *f=fopen(p,"wb"); fprintf(f,"P6\n1280 720\n255\n");
+      for(int i=0;i<1280*720;i++){ uint32_t c=fb2[(i/1280)*2*2560+(i%1280)*2]; fputc((c>>16)&255,f); fputc((c>>8)&255,f); fputc(c&255,f); } fclose(f);
+      puts("ESCALA 2K OK"); }
     return 0;
 }
