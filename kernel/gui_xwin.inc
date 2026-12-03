@@ -58,10 +58,31 @@ static uint32_t xw_hash(const Win *w){                                /* muestra
     for(int y=y0;y<y1;y+=3){ const uint32_t *r=px+y*st; for(int x=x0+((y/3)&7);x<x1;x+=9) h=(h^r[x])*16777619u; }
     return h;
 }
+/* Rendimiento: la ventana se divide en cuadros de 64x64 y solo se redibujan los que cambiaron (antes, cualquier cambio
+   minimo, como el cursor de texto, redibujaba la ventana entera). */
+#define XT 64
+static void xw_content(const Win *w,int *cx,int *cy,int *cw,int *ch);
+static void xw_damage(Win *w){
+    int pw,ph,st; const unsigned char *b=xw_fb(&pw,&ph,&st); if(!b) return;
+    const uint32_t *px=(const uint32_t*)(const void*)b;
+    int x0=k_max(0,w->xgx), y0=k_max(0,w->xgy), x1=k_min(pw,w->xgx+w->xgw), y1=k_min(ph,w->xgy+w->xgh);
+    int tw=(x1-x0+XT-1)/XT, th=(y1-y0+XT-1)/XT; if(tw<=0||th<=0) return;
+    int cx,cy,cw,ch; xw_content(w,&cx,&cy,&cw,&ch);
+    int full=0;
+    if(!w->xtile||w->xtn!=tw*th||w->xtw!=tw){ if(w->xtile) kfree(w->xtile); w->xtile=kmalloc((size_t)tw*th*4); w->xtn=tw*th; w->xtw=tw; full=1; }
+    if(!w->xtile){ uint32_t hh=xw_hash(w); if(hh!=w->xhash){ w->xhash=hh; dmark(cx,cy,cw,ch); } return; }
+    for(int ty=0;ty<th;ty++) for(int tx=0;tx<tw;tx++){
+        int ax=x0+tx*XT, ay=y0+ty*XT, bx=k_min(x1,ax+XT), by=k_min(y1,ay+XT); uint32_t h=2166136261u;
+        for(int y=ay;y<by;y+=3){ const uint32_t *r=px+y*st; for(int x=ax+((y/3)&7);x<bx;x+=9) h=(h^r[x])*16777619u; }
+        uint32_t *t=&w->xtile[ty*tw+tx];
+        if(full||h!=*t){ *t=h; int sx=cx+(ax-w->xgx), sy=cy+(ay-w->xgy); dmark(sx,sy,bx-ax,by-ay); }
+    }
+}
 static void xw_content(const Win *w,int *cx,int *cy,int *cw,int *ch){
     if(w->xpop||w->xcsd){ *cx=w->x; *cy=w->y; *cw=w->w; *ch=w->h; } else { *cx=w->x+1; *cy=w->y+TB; *cw=w->w-2; *ch=w->h-TB-1; }
 }
 static void xw_shadow(Win *w,int f){                              /* sombra de las ventanas con marco propio */
+    if(lite) return;
     int x=w->x, y=w->y, W=w->w, H=w->h, n=f?4:3, al=f?20:12;
     for(int bnd=0;bnd<4;bnd++){
         if(bnd==0) clip_set(x-10,y-6,W+20,6); else if(bnd==1) clip_set(x-10,y+H,W+20,16);
@@ -164,7 +185,7 @@ static void xw_tick(uint32_t t){
     if(top!=xw_top_last){ xw_top_last=top; if(top>=0&&wins[top].type==A_XWIN&&!wins[top].xpop) xw_send(2,wins[top].xid); }
     int hash_now=(int)(t-nexth)>=0; if(hash_now) nexth=t+3;
     for(int k=0;k<nord;k++){ int wi=order[k]; Win *w=&wins[wi]; if(w->type!=A_XWIN) continue;
-        if(hash_now&&!w->minim){ uint32_t hh=xw_hash(w); if(hh!=w->xhash){ w->xhash=hh; int cx,cy,cw,ch; xw_content(w,&cx,&cy,&cw,&ch); dmark(cx,cy,cw,ch); } }
+        if(hash_now&&!w->minim) xw_damage(w);
         if(w->xpop) continue;
         int dx,dy,dw,dh;
         int ox=w->xcsd?0:1, oy=w->xcsd?0:TB, fw=w->xcsd?0:2, fh=w->xcsd?0:TB+1;

@@ -148,6 +148,11 @@ static const Trad TRAD[]={
     {"Visor de imagenes","Rikch'ay qhawana","Retratu rikana"},
     {"Poner de fondo","Qhipaman churay","Qipaman churay"},
     {"Fondo de pantalla cambiado","Qhipa rikch'ay tikrasqa","Qipa retratu trukashqa"},
+    /* rendimiento */
+    {"Rendimiento","Usqhay kay","Utqay kay"},
+    {"Automatico","Kikinmanta","Kikinpita"},
+    {"Maxima calidad","Aswan sumaq","Mas shumaq"},
+    {"Ligero (PC lenta)","Llamp'u (PC pisi)","Llampu (PC ichik)"},
     {"Disco","Disco","Disco"},
 };
 #define NTRAD ((int)(sizeof TRAD/sizeof TRAD[0]))

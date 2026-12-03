@@ -3,8 +3,27 @@
  * Se incluye desde gui.c (comparte sus variables estaticas). Sin coma flotante. */
 
 static char cu_user[28];                                           /* usuario configurado ("" = sin usuario: entra directo) */
+/* Rendimiento: el fondo de pantalla desenfocado se calcula UNA vez (wblur). Si debajo de la barra/dock solo hay fondo
+   (sin ventanas ni iconos), el vidrio se copia de ahi en vez de desenfocar cada cuadro: es lo mas caro del escritorio. */
+static uint32_t *wblur; static int wblur_ok; static int ghosts_on(void); static int vb_self=-1;
+static void wblur_build(void){
+    wblur_ok=0; if(!wblur||!wall) return;
+    memcpy(wblur,wall,(size_t)gw*gh*4);
+    uint32_t *sv=bb; bb=wblur; int X0,Y0,X1,Y1; clip_get(&X0,&Y0,&X1,&Y1); clip_base(0,0,gw,gh);
+    blur_rect(0,0,gw,gh,8);
+    bb=sv; clip_base(0,0,gw,gh); clip_set(X0,Y0,X1-X0,Y1-Y0); wblur_ok=1;
+}
+static int solo_fondo(int x,int y,int w,int h){                       /* 1 si en ese rectangulo solo se dibujo el fondo */
+    int lim=nord; if(vb_self>=0){ lim=0; while(lim<nord&&order[lim]!=vb_self) lim++; }      /* el marco de una ventana: solo cuentan las de debajo */
+    for(int k=0;k<lim;k++){ const Win *v=&wins[order[k]]; if(!v->used||v->minim) continue; if(x<v->x+v->w+12&&v->x-12<x+w&&y<v->y+v->h+18&&v->y-8<y+h) return 0; }
+    for(int i=0;i<NDO;i++){ const DObj *o=&dobj[i]; if(o->kind<0||!o->w) continue; if(x<o->x+o->w+60&&o->x-60<x+w&&y<o->y+o->h+30&&o->y<y+h) return 0; }
+    if(ghosts_on()) return 0;
+    return 1;
+}
 static void vblur(int x,int y,int w,int h,int r){                  /* vidrio: desenfoca lo de atras; sin transparencias, fondo solido */
-    if(transp_on) blur_rect(x,y,w,h,r); else fill(x,y,w,h,ESTILO==0?0x3a7cc2:0x232326,255); }
+    if(!transp_on){ fill(x,y,w,h,ESTILO==0?0x3a7cc2:0x232326,255); return; }
+    if(wblur_ok&&r>=5&&solo_fondo(x,y,w,h)){ int x0=k_max(x,0), y0=k_max(y,0), x1=k_min(x+w,gw), y1=k_min(y+h,gh); if(x1>x0&&y1>y0) blit32(x0,y0,wblur+(size_t)y0*gw+x0,gw,x1-x0,y1-y0); return; }
+    blur_rect(x,y,w,h,r); }
 /* ---------------- seno entero: periodo 256, resultado -1024..1024 ---------------- */
 static const short SIN64[65]={0,25,50,75,100,125,150,175,200,224,249,273,297,321,345,369,392,415,438,460,483,505,526,548,569,590,610,630,650,669,688,706,
     724,742,759,775,792,807,822,837,851,865,878,891,903,915,926,936,946,955,964,972,980,987,993,999,1004,1009,1013,1016,1019,1021,1023,1024,1024};
@@ -82,9 +101,10 @@ static void ajustes_guardados(void){                               /* tema, acen
     if(cfg_get("acento",v,sizeof v)){ int a=v[0]=='-'?-1:v[0]-'0'; if(a>=-1&&a<6) acc_i=a; }
     if(cfg_get("fondo",v,sizeof v)&&v[0]>='0'&&v[0]<'0'+NFONDOS) wall_i=v[0]-'0';
     if(cfg_get("fondo",v,sizeof v)&&v[0]=='9'){ char p[160]; if(cfg_get("fondo_img",p,sizeof p)&&!fondo_cargar(fs_resolve(fs_root(),p))) wall_i=WALL_IMG; }
-    if(cfg_get("anim",v,sizeof v)) anim_on=v[0]!='0';
-    if(cfg_get("transp",v,sizeof v)) transp_on=v[0]!='0';
-    if(cfg_get("lupa",v,sizeof v)) lupa_on=v[0]!='0';
+    if(cfg_get("anim",v,sizeof v)) anim_u=v[0]!='0';
+    if(cfg_get("transp",v,sizeof v)) transp_u=v[0]!='0';
+    if(cfg_get("lupa",v,sizeof v)) lupa_u=v[0]!='0';
+    if(cfg_get("rendimiento",v,sizeof v)&&v[0]>='0'&&v[0]<='2') perf_pref=v[0]-'0';
     if(cfg_get("widgets",v,sizeof v)) widgets_on=v[0]!='0';
     if(cfg_get("iconos",v,sizeof v)) iconos_on=v[0]!='0';
     if(cfg_get("cursor",v,sizeof v)) cursor_big=v[0]=='1';
@@ -298,7 +318,7 @@ static void draw_dock(void){
         if(!V) clip_set(dbx,dby,dbw,dbh*2/5); else clip_set(dbx,dby,dbw*2/5,dbh);
         rrect(dbx+1,dby+1,dbw-2,dbh-2,17,0xffffff,58); clip_reset();
         if(!V) fill(dbx+18,dby+1,dbw-36,1,0xffffff,190); else fill(dbx+1,dby+18,1,dbh-36,0xffffff,190);
-        if(dock_pos==0){
+        if(dock_pos==0&&!lite){
             rrect(dbx+10,dby+dbh-20,dbw-20,12,6,0x9ff0ff,38);                     /* luz de la repisa */
             clip_set(dbx+2,dby+6+TILE+1,dbw-4,dbh-TILE-8);
             for(int i=0;i<dock_n;i++){ int x=dsl[i].x, S=dsl[i].s, ry=dby+6+TILE+1;           /* reflejo: el icono al reves, desvaneciendose */
@@ -538,7 +558,7 @@ static void ctl_draw(Win *w,int k,int f){
 }
 static void chrome_draw(Win *w,int f){
     int x=w->x, y=w->y, W=w->w, H=w->h, r=TM->rad, e=ESTILO;
-    { int X0=x-10,Y0=y-6,X1=x+W+10,Y1=y+H+16;                      /* sombra suave, solo fuera de la ventana */
+    if(!lite){ int X0=x-10,Y0=y-6,X1=x+W+10,Y1=y+H+16;            /* sombra suave, solo fuera de la ventana (no en modo ligero) */
       int n=f?4:3, al=e==2?(f?24:15):(f?19:12);
       for(int bnd=0;bnd<4;bnd++){
           if(bnd==0) clip_set(X0,Y0,X1-X0,y-Y0); else if(bnd==1) clip_set(X0,y+H,X1-X0,Y1-(y+H));
@@ -600,6 +620,7 @@ static void chrome_title(Win *w,int f){
 typedef struct { int on; uint32_t t0; int dur, mode; uint32_t *buf; int bw,bh, x0,y0,w0,h0, x1,y1,w1,h1, a0,a1; } Ghost;
 #define NGH 4
 static Ghost ghs[NGH];
+static int ghosts_on(void){ for(int i=0;i<NGH;i++) if(ghs[i].on) return 1; return 0; }
 static void ghost_cur(const Ghost *g,int *x,int *y,int *w,int *h,int *a){
     int t=(int)(kticks()-g->t0)*256/g->dur; int e=g->mode?ease_in(t):ease_out(t);
     *x=g->x0+(g->x1-g->x0)*e/256; *y=g->y0+(g->y1-g->y0)*e/256; *w=g->w0+(g->w1-g->w0)*e/256; *h=g->h0+(g->h1-g->h0)*e/256; *a=g->a0+(g->a1-g->a0)*e/256;

@@ -9,7 +9,7 @@ static double now(void){ struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); r
 int main(void){
     fb=calloc((size_t)BW*BH,4);
     if(gui_init(fb,BW,BH,BW*4)){ puts("gui_init fallo"); return 1; }
-    kfree(wall); wall=malloc((size_t)BW*BH*4); build_wall();
+    kfree(wall); wall=malloc((size_t)BW*BH*4); kfree(wblur); wblur=malloc((size_t)BW*BH*4); build_wall();
     T=boot_t0+600; gui_frame(); T+=60; gui_frame();
     for(int t=0;t<NTEMAS;t++){ tema_aplicar(t,0); T+=100; gui_frame();
         double a=now(); for(int i=0;i<20;i++){ dirty=1; gui_frame(); } double full=(now()-a)/20;

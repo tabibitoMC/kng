@@ -139,3 +139,14 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
 - imagen.c: lee PNG (8 bits, todos los tipos de color, sin entrelazado) y BMP 24/32; escribe PNG sin comprimir.
 - Visor de imagenes (A_IMAGE): PNG/BMP se abren ahi; flechas para anterior/siguiente; "Poner de fondo" (wall_i=9, cfg fondo_img).
 - Avisos: toast(msg, archivo) arriba a la derecha.
+
+## (11) Rendimiento y memoria comprimida
+- kmalloc (kernel64): listas de bloques libres por tamano (antes recorria TODOS los bloques en cada reserva). heap_stats con contadores.
+- fs.c: tabla hash (padre, nombre) y puntero al ultimo hijo: buscar/crear archivos ya no recorre carpetas enteras.
+- zram (kernel64/zram.inc): con poca RAM libre, las paginas viejas del proceso que pide memoria se comprimen (LZ propio) o, si son
+  copia limpia de un archivo, se sueltan. Entrada de tabla no presente + bit 10. `mem` muestra estadisticas; `zram si|no`.
+  Prueba en CI: zramtest 300 MB en una VM de 256 MB (qemu.yml).
+- Escritorio: el fondo desenfocado se calcula una vez (wblur) y se copia donde solo hay fondo; modo ligero (Ajustes > Sistema >
+  Rendimiento: automatico mide la PC al arrancar; >=28 ms por cuadro -> sin vidrio, animaciones, lupa ni sombras);
+  ventanas de Linux: solo se redibujan los cuadros de 64x64 que cambiaron.
+- tools/dev/bench.c: mide el escritorio a 1920x1080 (gcc -O2 -w tools/dev/bench.c -o /tmp/bench).
