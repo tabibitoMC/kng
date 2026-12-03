@@ -1,6 +1,9 @@
 # Capa de Windows (Wine) sobre kng: instalar, crear el disco C: y ejecutar programas .exe reales (compilados con mingw en el CI)
 900|instalar wine
-20|ejecutar /bin/sh -c "ls -la /usr/bin/wine* /usr/lib/wine/ 2>&1 | head -20"
+20|ejecutar /bin/sh -c "ls -la /usr/bin/wine /usr/bin/wineserver /usr/lib/wine/ 2>&1 | head; dpkg -l wine wine64 | tail -2"
+20|rastro 1
+60|ejecutar /bin/sh -x /var/lib/dpkg/info/wine.postinst.orig configure
+20|rastro 0
 40|ejecutar /usr/bin/curl -sS -m 30 -o /root/hola.exe http://10.0.2.2:18090/hola.exe
 40|ejecutar /usr/bin/curl -sS -m 30 -o /root/ventana.exe http://10.0.2.2:18090/ventana.exe
 20|mem
@@ -9,9 +12,9 @@
 20|rastro 0
 20|procesos
 20|mem
-120|ejecutar /bin/sh -c "cd /root; WINEDEBUG=-all wine /root/hola.exe otra-vez; echo codigo=$?"
+180|ejecutar /bin/sh -c "cd /root; WINEDEBUG=-all wine /root/hola.exe otra-vez; echo codigo=$?"
 20|ejecutar /bin/sh -c "cat '/root/.wine/drive_c/prueba-viru.txt'; echo; ls /root/.wine/drive_c"
 60|pantalla
-120|ejecutar /bin/sh -c "cd /root; WINEDEBUG=err+all,fixme-all DISPLAY=:0 wine /root/ventana.exe 6; echo codigo=$?"
+180|ejecutar /bin/sh -c "cd /root; WINEDEBUG=err+all,fixme-all DISPLAY=:0 wine /root/ventana.exe 6; echo codigo=$?"
 20|procesos
 20|mem

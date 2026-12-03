@@ -20,6 +20,11 @@ agrega_repo() {   # nombre url-llave archivo-llave linea-del-repo
 }
 pantalla_base="xvfb xterm xfonts-base xauth x11-utils x11-xserver-utils fonts-dejavu-core fonts-liberation fonts-noto-cjk libgl1 libgl1-mesa-dri matchbox-window-manager"
 
+arregla_wine() {   # el script de Debian de wine (update-alternatives) falla en kng: se hacen los enlaces a mano
+  for f in /usr/bin/*-stable; do [ -e "$f" ] || continue; b=$(basename "$f" -stable); [ -e "/usr/bin/$b" ] || ln -s "$f" "/usr/bin/$b"; done
+  for p in wine; do i=/var/lib/dpkg/info/$p.postinst; [ -f "$i" ] && ! grep -q kng-arreglado "$i" && { cp "$i" "$i.orig"; printf '#!/bin/sh\n# kng-arreglado\nexit 0\n' > "$i"; }; done
+  dpkg --configure -a >/dev/null 2>&1
+}
 lista=""
 for p in "$@"; do
   case "$p" in
@@ -52,9 +57,10 @@ if [ -n "$lista" ]; then
   echo "Instalando:$lista"
   echo "(Los programas grandes, como un navegador, tardan: de 10 a 30 minutos. No cierres la ventana ni apagues la maquina.)"
   if ! $APT $lista; then
+    [ -n "$WINE" ] && arregla_wine
     echo "Algo fallo. Reparando e intentando otra vez..."
     dpkg --configure -a; apt-get -y -f install
-    $APT $lista || { echo "La instalacion fallo."; exit 1; }
+    $APT $lista || { [ -n "$WINE" ] && [ -e /usr/bin/wine ] || { echo "La instalacion fallo."; exit 1; }; }
   fi
 fi
 if [ -n "$OO" ]; then
@@ -67,7 +73,7 @@ if [ -n "$OO" ]; then
   [ -x /opt/openoffice4/program/soffice ] && ln -sf /opt/openoffice4/program/soffice /usr/local/bin/openoffice && echo "OpenOffice instalado. Abrelo con:  openoffice -writer"
 fi
 if [ -n "$WINE" ]; then
-  [ -x /usr/bin/wine ] || { [ -x /usr/lib/wine/wine64 ] && ln -sf /usr/lib/wine/wine64 /usr/local/bin/wine; }
+  [ -e /usr/bin/wine ] || arregla_wine
   echo "Capa de Windows lista. Abre un programa .exe con doble clic en Archivos, o:  windows programa.exe"
   echo "(La primera vez Wine prepara el disco C: y tarda un poco. Solo programas de Windows de 64 bits.)"
 fi
