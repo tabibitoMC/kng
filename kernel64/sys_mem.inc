@@ -94,11 +94,12 @@ static void pt_walk(Proc *pr,u64 s,u64 e,void (*fn)(Proc*,u64*,u64),u64 arg){
         t=(u64*)(uintptr_t)(e3&~0xFFFull);
         u64 e2=t[(va>>21)&511]; if(!(e2&1)){ va=(va|((1ull<<21)-1))+1; continue; }
         t=(u64*)(uintptr_t)(e2&~0xFFFull);
-        u64 *p=&t[(va>>12)&511]; if(*p&1) fn(pr,p,arg);
+        u64 *p=&t[(va>>12)&511]; if((*p&1)||(*p&0x400)) fn(pr,p,arg);          /* 0x400: pagina comprimida (zram.inc) */
         va+=4096; }
 }
 static void pg_release(Proc *pr,u64 *p,u64 arg){          /* paginas propias vuelven a la lista del proceso; las compartidas (bit 9) solo se desenlazan */
     (void)arg; u64 e=*p; *p=0;
+    if(!(e&1)){ if(e&0x400) zr_drop_entry(pr,e); return; }               /* comprimida: se tira el bloque */
     if(!(e&0x200)){ u64 phys=e&~0xFFFull; *(u64*)(uintptr_t)phys=(u64)(uintptr_t)pr->freepg; pr->freepg=(u64*)(uintptr_t)phys; }
 }
 static void vma_drop_pages(Proc *pr,struct Vma *v,u64 s,u64 e){ (void)v; pt_walk(pr,s,e,pg_release,0); }
@@ -139,6 +140,7 @@ static void vma_release(Proc *pr){
 }
 /* falta de pagina del usuario (o acceso del kernel a memoria de usuario aun sin crear). 0 = resuelta, -1 = acceso invalido */
 static int vma_fault(Proc *pr,u64 va,int write){
+    { u64 *pt=pte_ptr(pr,va&~0xFFFull); if(pt&&!(*pt&1)&&(*pt&0x400)) return zr_swapin(pr,pt); }     /* pagina comprimida: vuelve (zram.inc) */
     int i=vma_find(pr,va); if(i<0) return -1;
     struct Vma *v=&pr->vma[i];
     if(!v->prot) return -1;
@@ -236,7 +238,7 @@ static u64 sys_mremap(u64 old,u64 olen,u64 nlen,u64 flags){
     u64 oo=v.off+(old-v.s);
     if(v.obj) v.obj->refs++;
     if(vma_add(CP,nva,nva+nlen,v.prot,v.kind,v.obj,v.node,oo)) return RET_ERR(ENOMEM);
-    for(u64 o=0;o<olen;o+=4096){ u64 *p=pte_ptr(CP,old+o); if(p&&(*p&1)){ u64 e=*p; *p=0; umap_set(CP,nva+o,e&~0xFFFull,e&0xFFF); } }       /* las paginas se mueven, no se copian */
+    for(u64 o=0;o<olen;o+=4096){ u64 *p=pte_ptr(CP,old+o); if(p&&((*p&1)||(*p&0x400))){ u64 e=*p; *p=0; umap_set(CP,nva+o,e&~0xFFFull,e&0xFFF); } }       /* las paginas se mueven, no se copian */
     vma_cut(CP,old,old+olen,0);
     return nva;
 }

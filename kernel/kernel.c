@@ -87,6 +87,7 @@ void kprintf(const char*f, ...){
 static int streq(const char*a,const char*b){ while(*a&&*a==*b){a++;b++;} return *a==*b; }
 static int startswith(const char*s,const char*p){ while(*p){ if(*s++!=*p++) return 0; } return 1; }
 
+void kzram_stats(uint64_t *p,uint64_t *b,uint64_t *d,uint64_t *z){ *p=*b=*d=*z=0; } void kzram_set(int on){ (void)on; } int kzram_on(void){ return 0; }   /* 32 bits: sin memoria comprimida */
 void *memset(void *d,int c,size_t n){          /* por palabras de 32 bits: la interfaz limpia/copia megabytes por cuadro */
     void *r=d; uint32_t v=(uint8_t)c; v|=v<<8; v|=v<<16; size_t q=n>>2;
     __asm__ volatile("rep stosl":"+D"(d),"+c"(q):"a"(v):"memory");

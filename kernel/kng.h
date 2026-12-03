@@ -19,6 +19,8 @@ void  kreboot(void);
 void  khalt(void);
 int   krtc(int *h, int *m);            /* hora del RTC (CMOS); 0 si ok */
 uint32_t kram_kb(void);
+void kzram_stats(uint64_t *pages,uint64_t *bytes,uint64_t *dropped,uint64_t *zero);   /* memoria comprimida (solo 64 bits) */
+void kzram_set(int on); int kzram_on(void);
 extern void (*kcon_hook)(char);        /* si no es NULL, la salida de consola va a esta funcion */
 /* programas "pegados" a la ventana de terminal (kernel de 64 bits): corren en segundo plano de verdad y reciben las teclas de la ventana */
 extern int  kattach_pid;               /* pid del programa que acaba de lanzar el ultimo comando (0 = ninguno); lo pone el shell y lo lee la ventana */

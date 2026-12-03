@@ -31,14 +31,47 @@ FsNode *fs_link_id(FsNode *n){ FsNode *b=n; if(n&&n->hl) for(FsNode *m=n->hl;m!=
 uint32_t fs_gen(void){ return gen; }
 FsNode *fs_root(void){ return root; }
 
+/* Tabla hash global (padre, nombre) -> nodo: /usr/lib tiene miles de archivos y antes cada busqueda los recorria uno por uno. */
+static FsNode **ht; static uint32_t ht_n, ht_cnt; static int ht_off;           /* ht_off: sin memoria para la tabla -> busqueda lineal */
+static uint32_t nhash(const FsNode *p,const char *s){ uint32_t h=(uint32_t)((uintptr_t)p>>4)*0x9E3779B1u^2166136261u; while(*s){ h^=(unsigned char)*s++; h*=16777619u; } return h; }
+static void ht_grow(void){
+    uint32_t nn=ht_n?ht_n*2:8192; FsNode **t=kmalloc((size_t)nn*sizeof *t); if(!t){ if(!ht) ht_off=1; return; }
+    memset(t,0,(size_t)nn*sizeof *t);
+    for(uint32_t i=0;i<ht_n;i++){ FsNode *c=ht[i]; while(c){ FsNode *nx=c->hnext; uint32_t k=nhash(c->parent,c->name)&(nn-1); c->hnext=t[k]; t[k]=c; c=nx; } }
+    if(ht) kfree(ht);
+    ht=t; ht_n=nn;
+}
+static void ht_add(FsNode *n){
+    if(ht_off||!n->parent) return;
+    if(ht_cnt>=ht_n) ht_grow();
+    if(ht_off) return;
+    uint32_t k=nhash(n->parent,n->name)&(ht_n-1); n->hnext=ht[k]; ht[k]=n; ht_cnt++;
+}
+static void ht_del(FsNode *n){
+    if(ht_off||!ht||!n->parent) return;
+    FsNode **pp=&ht[nhash(n->parent,n->name)&(ht_n-1)]; while(*pp&&*pp!=n) pp=&(*pp)->hnext;
+    if(*pp){ *pp=n->hnext; ht_cnt--; } n->hnext=0;
+}
+static void child_unlink(FsNode *n){                                  /* lo saca de la lista de hijos de su carpeta */
+    FsNode *d=n->parent, *pv=0; FsNode **pp=&d->child; while(*pp&&*pp!=n){ pv=*pp; pp=&(*pp)->next; }
+    if(*pp) *pp=n->next;
+    if(d->lastc==n) d->lastc=pv;
+    n->next=0;
+}
+static void child_append(FsNode *d,FsNode *n){
+    if(d->lastc&&!d->lastc->next&&d->lastc->parent==d) d->lastc->next=n;
+    else { FsNode **pp=&d->child; while(*pp) pp=&(*pp)->next; *pp=n; }
+    d->lastc=n; n->next=0;
+}
 static FsNode *newnode(FsNode *parent,const char *name,int dir){
     FsNode *n=kmalloc(sizeof *n); if(!n) return 0;
     memset(n,0,sizeof *n); k_strcpy(n->name,name,sizeof n->name); n->dir=dir; n->parent=parent; touch(n);
-    if(parent){ FsNode **pp=&parent->child; while(*pp) pp=&(*pp)->next; *pp=n; }
+    if(parent){ child_append(parent,n); ht_add(n); }
     return n;
 }
 FsNode *fs_find(FsNode *dir,const char *name){
     if(!dir||!dir->dir) return 0;
+    if(ht&&!ht_off){ for(FsNode *c=ht[nhash(dir,name)&(ht_n-1)];c;c=c->hnext) if(c->parent==dir&&!k_strcmp(c->name,name)) return c; return 0; }
     for(FsNode *c=dir->child;c;c=c->next) if(!k_strcmp(c->name,name)) return c;
     return 0;
 }
@@ -109,8 +142,7 @@ int fs_remove(FsNode *n){
     if(!n||!n->parent) return -1;                      /* la raiz no se borra */
     while(n->child) fs_remove(n->child);
     hl_leave(n);
-    FsNode **pp=&n->parent->child; while(*pp&&*pp!=n) pp=&(*pp)->next;
-    if(*pp) *pp=n->next;
+    ht_del(n); child_unlink(n);
     gen++;
     if(n->opens>0){ n->dead=1; n->parent=0; n->next=0; return 0; }      /* sigue abierto: se libera cuando se cierre el ultimo descriptor */
     destroy(n); return 0;
@@ -130,7 +162,7 @@ FsNode *fs_link(FsNode *src,FsNode *dir,const char *name){
 int fs_rename(FsNode *n,const char *name){
     if(!n||!n->parent||!valid_name(name)) return -1;
     FsNode *e=fs_find(n->parent,name); if(e&&e!=n) return -1;
-    k_strcpy(n->name,name,sizeof n->name); chg_rec(n); gen++; return 0;
+    ht_del(n); k_strcpy(n->name,name,sizeof n->name); ht_add(n); chg_rec(n); gen++; return 0;
 }
 static int is_inside(FsNode *n,FsNode *anc){ for(;n;n=n->parent) if(n==anc) return 1; return 0; }
 static FsNode *copy_rec(FsNode *src,FsNode *dir,const char *name){
@@ -146,9 +178,9 @@ FsNode *fs_copy(FsNode *src,FsNode *dir,const char *name){        /* copia un ar
 }
 int fs_move(FsNode *n,FsNode *dir,const char *name){
     if(!n||!n->parent||!dir||!dir->dir||!valid_name(name)||fs_find(dir,name)||is_inside(dir,n)) return -1;
-    FsNode **pp=&n->parent->child; while(*pp&&*pp!=n) pp=&(*pp)->next; if(*pp) *pp=n->next;
-    n->next=0; n->parent=dir; k_strcpy(n->name,name,sizeof n->name);
-    pp=&dir->child; while(*pp) pp=&(*pp)->next; *pp=n; chg_rec(n); gen++; return 0;
+    ht_del(n); child_unlink(n);
+    n->parent=dir; k_strcpy(n->name,name,sizeof n->name);
+    child_append(dir,n); ht_add(n); chg_rec(n); gen++; return 0;
 }
 static void usage_rec(FsNode *d,int *f,int *dr,int *b){ for(FsNode *c=d->child;c;c=c->next){ if(c->dir){ (*dr)++; usage_rec(c,f,dr,b); } else { (*f)++; *b+=c->size; } } }
 void fs_usage(int *files,int *dirs,int *bytes){ *files=*dirs=*bytes=0; usage_rec(root,files,dirs,bytes); }

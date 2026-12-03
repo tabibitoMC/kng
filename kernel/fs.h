@@ -13,6 +13,7 @@ typedef struct FsNode {
     int chg;
     unsigned short perm;  /* permisos rwx guardados por chmod/mkdir/open (0 = por defecto 0755) */          /* cambiado desde el arranque (se guarda en el disco aunque sea del sistema: p. ej. lo que instala apt) */
     int opens, dead;  /* abierto por programas de usuario; borrado pero aun abierto (se libera al cerrar el ultimo) */
+    struct FsNode *hnext, *lastc;  /* tabla hash (padre, nombre) y ultimo hijo: buscar y crear sin recorrer la carpeta */
 } FsNode;
 extern int fs_track;                                                   /* 1 = ya arranco: lo que cambie desde ahora se marca 'chg' */
 int fs_overlay(const uint8_t *in,int len);                             /* carga lo guardado ENCIMA del arbol actual (no lo reemplaza) */

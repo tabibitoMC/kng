@@ -81,6 +81,7 @@ typedef struct Proc {
     u64 *pml4; void *slab_raw[SLAB_MAX]; u64 slab_base[SLAB_MAX]; int slab_n, slab_used;
     u64 brk, brk0, mmap_next; FD fd[MAXFD]; int nthreads, pid; struct SigAct sa[65]; char cwd[96]; char exe[96];
     u64 alarm_at, alarm_int; u32 umask; int pgid;
+    u64 zr_hand; int zr_n, zr_off;                                       /* memoria comprimida (zram.inc) */
 } Proc;
 enum { T_FREE, T_READY, T_SLEEP, T_WAIT, T_READ, T_FUTEX, T_PIPE, T_ZOMBIE, T_FN };
 typedef struct Task {
@@ -128,16 +129,21 @@ static int uro(Proc *pr,u64 va){                        /* pagina de solo lectur
     u64 e=t[(va>>12)&511]; if(!(e&1)||(e&2)) return 0;
     int i=vma_find(pr,va); return !(i>=0&&(pr->vma[i].prot&2)); }
 static int uprot_none(Proc *pr,u64 va){ int i=vma_find(pr,va); return i>=0&&pr->vma[i].prot==0; }   /* pagina PROT_NONE: el nucleo tampoco la toca (EFAULT, como Linux) */
+void kheap_info(uint64_t *used,uint64_t *freeb);
+static int zr_need(Proc *pr); static int zr_reclaim(Proc *pr,int want); static void zr_teardown(Proc *pr);
+static void zr_drop_entry(Proc *pr,u64 e); static int zr_swapin(Proc *pr,u64 *pt); static int zr_fill(u64 e,u8 *page);
 static u64 *pg_new(Proc *pr){
+    if(!pr->freepg&&zr_need(pr)) zr_reclaim(pr,128);                   /* poca RAM libre: comprime paginas viejas del proceso */
     if(pr->freepg){ u64 *p=pr->freepg; pr->freepg=(u64*)(uintptr_t)p[0]; memset(p,0,4096); return p; }
     if(!pr->slab_n || pr->slab_used>=slab_cap(pr->slab_n-1)){
         if(pr->slab_n>=SLAB_MAX) return 0;
-        void *raw=kmalloc((u64)(slab_cap(pr->slab_n)+1)*4096ull); if(!raw) return 0;
+        void *raw=kmalloc((u64)(slab_cap(pr->slab_n)+1)*4096ull);
+        if(!raw){ if(zr_reclaim(pr,512)&&pr->freepg){ u64 *p=pr->freepg; pr->freepg=(u64*)(uintptr_t)p[0]; memset(p,0,4096); return p; } return 0; }
         pr->slab_raw[pr->slab_n]=raw; pr->slab_base[pr->slab_n]=((u64)(uintptr_t)raw+4095)&~4095ull; pr->slab_n++; pr->slab_used=0; }
     u64 *p=(u64*)(uintptr_t)(pr->slab_base[pr->slab_n-1]+(u64)pr->slab_used*4096); pr->slab_used++;
     memset(p,0,4096); return p;
 }
-static void pg_free_all(Proc *pr){ vma_release(pr); for(int i=0;i<pr->slab_n;i++) kfree(pr->slab_raw[i]); pr->slab_n=0; pr->slab_used=0; pr->pml4=0; }
+static void pg_free_all(Proc *pr){ zr_teardown(pr); vma_release(pr); for(int i=0;i<pr->slab_n;i++) kfree(pr->slab_raw[i]); pr->slab_n=0; pr->slab_used=0; pr->pml4=0; }
 static int proc_space(Proc *pr){             /* PML4 nueva con los primeros 4 MB del kernel (solo supervisor) */
     pr->pml4=pg_new(pr); u64 *pdpt=pg_new(pr), *pd0=pg_new(pr);
     if(!pr->pml4||!pdpt||!pd0) return -1;
@@ -165,7 +171,8 @@ static u8 *uptr(Proc *pr,u64 va){
 /* memoria intermedia del nucleo con una direccion 'virtual' propia: permite a sendfile/copy_file_range reutilizar fd_read/fd_write sin pasar por el usuario */
 #define KB_VA 0xFFFF900000000000ull
 static u8 kbounce[65536];
-static int ucopy_to(Proc *pr,u64 va,const void *src,u64 n){ const u8 *s=src; if(va>=KB_VA&&va-KB_VA<=sizeof kbounce&&n<=sizeof kbounce-(va-KB_VA)){ memcpy(kbounce+(va-KB_VA),src,n); return 0; } while(n){ u8 *d=uptr(pr,va); if(!d||uprot_none(pr,va)||uro(pr,va)) return -1; u64 c=4096-(va&0xFFF); if(c>n) c=n; memcpy(d,s,c); va+=c; s+=c; n-=c; } return 0; }
+static u64 *pte_ptr(Proc *pr,u64 va);
+static int ucopy_to(Proc *pr,u64 va,const void *src,u64 n){ const u8 *s=src; if(va>=KB_VA&&va-KB_VA<=sizeof kbounce&&n<=sizeof kbounce-(va-KB_VA)){ memcpy(kbounce+(va-KB_VA),src,n); return 0; } while(n){ u8 *d=uptr(pr,va); if(!d||uprot_none(pr,va)||uro(pr,va)) return -1; u64 c=4096-(va&0xFFF); if(c>n) c=n; memcpy(d,s,c); { u64 *q=pte_ptr(pr,va); if(q) *q|=0x40; } va+=c; s+=c; n-=c; } return 0; }
 static int ucopy_from(Proc *pr,void *dst,u64 va,u64 n){ u8 *o=dst; if(va>=KB_VA&&va-KB_VA<=sizeof kbounce&&n<=sizeof kbounce-(va-KB_VA)){ memcpy(dst,kbounce+(va-KB_VA),n); return 0; } while(n){ u8 *s=uptr(pr,va); if(!s||uprot_none(pr,va)) return -1; u64 c=4096-(va&0xFFF); if(c>n) c=n; memcpy(o,s,c); va+=c; o+=c; n-=c; } return 0; }
 static int umap_range(Proc *pr,u64 va,u64 len){ for(u64 p=va&~0xFFFull;p<va+len;p+=4096) if(umap(pr,p)) return -1; return 0; }
 static int ustr(Proc *pr,char *out,int max,u64 va){ for(int i=0;i<max-1;i++){ u8 *c=uptr(pr,va+(u64)i); if(!c) return -1; out[i]=(char)*c; if(!*c) return 0; } out[max-1]=0; return 0; }
@@ -175,12 +182,13 @@ static int as_clone(Proc *dst,Proc *src){      /* copia completa del espacio de 
     for(int a=0;a<512;a++){ u64 e4=src->pml4[a]; if(!(e4&1)) continue; u64 *pdpt=(u64*)(uintptr_t)(e4&~0xFFFull);
       for(int b=0;b<512;b++){ u64 e3=pdpt[b]; if(!(e3&1)) continue; u64 *pdd=(u64*)(uintptr_t)(e3&~0xFFFull);
         for(int c=0;c<512;c++){ u64 e2=pdd[c]; if(!(e2&1)||(e2&0x80)) continue; u64 *pt=(u64*)(uintptr_t)(e2&~0xFFFull);
-          for(int d=0;d<512;d++){ u64 e1=pt[d]; if(!(e1&1)) continue;
+          for(int d=0;d<512;d++){ u64 e1=pt[d]; if(!(e1&1)&&!(e1&0x400)) continue;
             u64 va=((u64)a<<39)|((u64)b<<30)|((u64)c<<21)|((u64)d<<12);
             if(va<USER_MIN) continue;
+            if(!(e1&1)){ if(umap(dst,va)||zr_fill(e1,uptr(dst,va))) return -1; { u64 *q=pte_ptr(dst,va); if(q) *q|=0x40; } continue; }   /* comprimida en el padre: el hijo la recibe descomprimida */
             if(e1&0x200){ if(umap_set(dst,va,e1&~0xFFFull,e1&0xFFF)) return -1; continue; }      /* pagina compartida: se enlaza, no se copia */
             if(umap(dst,va)) return -1;
-            memcpy(uptr(dst,va),(void*)(uintptr_t)(e1&~0xFFFull),4096); } } } }
+            memcpy(uptr(dst,va),(void*)(uintptr_t)(e1&~0xFFFull),4096); { u64 *q=pte_ptr(dst,va); if(q) *q|=0x40; } } } } }   /* D: el hijo no debe soltarla como "copia limpia" */
     if(src->nvma){                                              /* mismas regiones (con una referencia mas a sus objetos) */
         dst->vma=kmalloc((size_t)src->cvma*sizeof(struct Vma)); if(!dst->vma) return -1;
         memcpy(dst->vma,src->vma,(size_t)src->nvma*sizeof(struct Vma)); dst->nvma=src->nvma; dst->cvma=src->cvma;
@@ -613,6 +621,7 @@ static u64 fd_write(u64 fdn,u64 buf,u64 n){
     return RET_ERR(EBADF);
 }
 #include "sys_mem.inc"
+#include "zram.inc"                                                  /* memoria comprimida */
 #include "sys_fs.inc"
 static u64 sys_brk(u64 want){
     if(want<CP->brk0||want>=CP->brk0+(256ull<<20)) return CP->brk;
@@ -628,7 +637,9 @@ static u64 sys_clone(struct regs *r,u64 flags,u64 stack,u64 ptid,u64 ctid,u64 tl
     Proc *pr=CP;
     if(!thread){
         Proc *np=proc_new(); if(!np){ return RET_ERR(ENOMEM); }
+        np->zr_off=1;                                                 /* mientras se copia, no se comprime el hijo */
         if(proc_space(np)||as_clone(np,pr)){ pg_free_all(np); kfree(np); return RET_ERR(ENOMEM); }
+        np->zr_off=0;
         np->brk=pr->brk; np->brk0=pr->brk0; np->mmap_next=pr->mmap_next; memcpy(np->sa,pr->sa,sizeof np->sa); memcpy(np->cwd,pr->cwd,sizeof np->cwd); memcpy(np->exe,pr->exe,sizeof np->exe); np->umask=pr->umask;
         for(int i=0;i<MAXFD;i++) if(pr->fd[i].type){ fd_dup_into(&np->fd[i],&pr->fd[i]); np->fd[i].cloexec=pr->fd[i].cloexec; }
         np->pid=t->tid; np->nthreads=1; t->pr=np; t->pid=t->tid; t->ppid=cur->pid; t->leader=1;

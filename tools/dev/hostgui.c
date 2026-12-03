@@ -22,6 +22,7 @@ void kreboot(void){ puts("[reboot]"); }
 void khalt(void){ puts("[halt]"); }
 int krtc(int *h,int *m){ *h=15; *m=45; return 0; }   /* 15:45 UTC -> 10:45 en UTC-5 */
 uint32_t kram_kb(void){ return 262144; }
+void kzram_stats(uint64_t *p,uint64_t *b,uint64_t *d,uint64_t *z){ *p=3000; *b=4000000; *d=500; *z=200; } void kzram_set(int on){ (void)on; } int kzram_on(void){ return 1; }
 /* ---- red simulada para la interfaz: http_get "descarga" tras unos cuadros ---- */
 #include "../../kernel/net.h"
 static int fk_state, fk_wait; static char fk_url[300], fk_err[100];

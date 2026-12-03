@@ -22,11 +22,13 @@ try:
     if DEB:
         cc(['-static'], 'nettest', u('nettest.c'), True)
         cc(['-static'], 'memtest', u('memtest.c'), True)
+        cc(['-static'], 'zramtest', u('zramtest.c'), True)
     else:
         cc([], 'hola-dyn', u('hola-glibc.c'))
         cc(['-pthread'], 'multi-dyn', u('multi.c'))
         cc([], 'nettest', u('nettest.c'))
         cc([], 'memtest', u('memtest.c'), True)
+        cc(['-static'], 'zramtest', u('zramtest.c'), True)
         ldd = subprocess.check_output(['ldd', tmp + '/bin/hola-dyn'], text=True)
         ld = libc = None
         for l in ldd.splitlines():

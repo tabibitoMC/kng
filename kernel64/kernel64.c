@@ -258,31 +258,43 @@ static void mem_init(struct mb_info *mi){
     for(int i=1;i<nhreg;i++){ u64 s=hreg[i].s,e=hreg[i].e; int j=i-1; while(j>=0&&hreg[j].s>s){ hreg[j+1]=hreg[j]; j--; } hreg[j+1].s=s; hreg[j+1].e=e; }
     heap_start=nhreg?hreg[0].s:0; heap_end=nhreg?hreg[nhreg-1].e:0;
 }
-struct hblk { u64 size, used; struct hblk *next, *prev; };      /* 32 bytes: mantiene la alineacion de 16 */
+struct hblk { u64 size, used; struct hblk *next, *prev; };      /* 32 bytes: mantiene la alineacion de 16. next/prev: vecinos en memoria */
 #define HDR ((u64)sizeof(struct hblk))
-static struct hblk *heap_head; static u64 heap_total;
+/* Bloques libres en listas por tamano (potencias de 2): kmalloc ya no recorre todos los bloques del heap (con Debian
+   cargado son decenas de miles y cada reserva costaba milisegundos). Los punteros de la lista libre viven en el bloque libre. */
+struct hfree { struct hblk *fnext, *fprev; };
+#define NBIN 48
+static struct hblk *bins[NBIN];
+static struct hblk *heap_head; static u64 heap_total, heap_used_b, heap_free_b;
+static inline struct hfree *HF(struct hblk *b){ return (struct hfree*)((uint8_t*)b+HDR); }
+static inline int bin_of(u64 n){ int i=0; while(i<NBIN-1&&(2ull<<i)<=n) i++; return i; }   /* bin i: tamanos en [2^i, 2^(i+1)) */
+static void bin_add(struct hblk *b){ int i=bin_of(b->size); struct hfree *f=HF(b); f->fprev=0; f->fnext=bins[i]; if(bins[i]) HF(bins[i])->fprev=b; bins[i]=b; heap_free_b+=b->size; }
+static void bin_del(struct hblk *b){ int i=bin_of(b->size); struct hfree *f=HF(b); if(f->fprev) HF(f->fprev)->fnext=f->fnext; else bins[i]=f->fnext; if(f->fnext) HF(f->fnext)->fprev=f->fprev; heap_free_b-=b->size; }
 static void heap_init(u64 want){
-    (void)want; struct hblk *prev=0; heap_total=0;
+    (void)want; struct hblk *prev=0; heap_total=0; heap_used_b=0; heap_free_b=0; for(int i=0;i<NBIN;i++) bins[i]=0;
     for(int i=0;i<nhreg;i++){
         u64 sz=hreg[i].e-hreg[i].s; if(sz<=HDR+16) continue;
         struct hblk *b=(struct hblk*)(uintptr_t)hreg[i].s; b->size=sz-HDR; b->used=0; b->next=0; b->prev=prev;
         if(prev) prev->next=b; else heap_head=b;
-        prev=b; heap_total+=sz;
+        prev=b; heap_total+=sz; bin_add(b);
     }
 }
 void *kmalloc(size_t n){
     if(!n||!heap_head) return 0;
     n=(n+15)&~(size_t)15;
-    u64 f=irq_save(); void *r=0;
-    for(struct hblk *b=heap_head;b;b=b->next){
-        if(b->used||b->size<n) continue;
+    u64 f=irq_save(); void *r=0; struct hblk *b=0;
+    int i=bin_of(n);
+    for(struct hblk *c=bins[i];c;c=HF(c)->fnext) if(c->size>=n){ b=c; break; }          /* en su propio rango: el primero que alcance */
+    for(int k=i+1;!b&&k<NBIN;k++) if(bins[k]) b=bins[k];                                    /* rangos mayores: cualquiera sirve */
+    if(b){
+        bin_del(b);
         if(b->size>=n+HDR+16){
             struct hblk *s=(struct hblk*)((uint8_t*)b+HDR+n);
             s->size=b->size-n-HDR; s->used=0; s->next=b->next; s->prev=b;
             if(b->next) b->next->prev=s;
-            b->next=s; b->size=n;
+            b->next=s; b->size=n; bin_add(s);
         }
-        b->used=1; r=(uint8_t*)b+HDR; break;
+        b->used=1; heap_used_b+=b->size; r=(uint8_t*)b+HDR;
     }
     irq_restore(f);
     if(r&&n<=(2u<<20)) memset(r,0,n);                              /* los bloques pequenos salen a cero: hay estructuras que lo suponen (la RAM ya usada trae restos) */
@@ -291,17 +303,18 @@ void *kmalloc(size_t n){
 void kfree(void *p){
     if(!p) return;
     struct hblk *b=(struct hblk*)((uint8_t*)p-HDR); u64 f=irq_save();
-    if(b->used){
-        b->used=0;
-        if(b->next && !b->next->used && (uint8_t*)b+HDR+b->size==(uint8_t*)b->next){ b->size+=HDR+b->next->size; b->next=b->next->next; if(b->next) b->next->prev=b; }
-        if(b->prev && !b->prev->used && (uint8_t*)b->prev+HDR+b->prev->size==(uint8_t*)b){ struct hblk *pv=b->prev; pv->size+=HDR+b->size; pv->next=b->next; if(b->next) b->next->prev=pv; }
+    if(b->used==1){
+        b->used=0; heap_used_b-=b->size;
+        if(b->next && !b->next->used && (uint8_t*)b+HDR+b->size==(uint8_t*)b->next){ struct hblk *nx=b->next; bin_del(nx); b->size+=HDR+nx->size; b->next=nx->next; if(b->next) b->next->prev=b; }
+        if(b->prev && !b->prev->used && (uint8_t*)b->prev+HDR+b->prev->size==(uint8_t*)b){ struct hblk *pv=b->prev; bin_del(pv); pv->size+=HDR+b->size; pv->next=b->next; if(b->next) b->next->prev=pv; b=pv; }
+        bin_add(b);
     }
     irq_restore(f);
 }
-static void heap_stats(u64 *used,u64 *freeb,u64 *largest){
-    u64 u=0,fr=0,l=0; u64 f=irq_save();
-    for(struct hblk *b=heap_head;b;b=b->next){ if(b->used) u+=b->size; else { fr+=b->size; if(b->size>l) l=b->size; } }
-    irq_restore(f); *used=u; *freeb=fr; *largest=l;
+static void heap_stats(u64 *used,u64 *freeb,u64 *largest){            /* contadores al dia: ya no recorre todo el heap */
+    u64 f=irq_save(); u64 l=0;
+    for(int k=NBIN-1;k>=0&&!l;k--) for(struct hblk *c=bins[k];c;c=HF(c)->fnext) if(c->size>l) l=c->size;
+    *used=heap_used_b; *freeb=heap_free_b; *largest=l; irq_restore(f);
 }
 
 /* ---------- Shell del kernel ---------- */
@@ -387,7 +400,11 @@ static void run(char *l){
     if(!*l) return;
     if(streq(l,"help")) kprintf("help info mem heap uptime clear echo <txt> reboot halt | ejecutar <ruta> [&] programas procesos matar <pid> rastro [0-2] | red ping <host> dns <host> wget <url> | pantalla abrir <programa> actualizar instalar quitar buscar (ayuda-programas)\n");
     else if(streq(l,"info")) kprintf("kng-kernel %s (%s, Multiboot)\nParte de Viru OS. Modo largo, IDT, heap, interfaz grafica, red. Sin procesos todavia.\n",KNG_VERSION,KNG_ARCH);
-    else if(streq(l,"mem")) kprintf("RAM usable: %lu KB | heap: %lu KB\n",ram_kb,heap_total/1024);
+    else if(streq(l,"mem")){ u64 zp,zb,zd,zz; kzram_stats(&zp,&zb,&zd,&zz);
+        kprintf("RAM usable: %lu KB | heap: %lu KB | libre: %lu KB\n",ram_kb,heap_total/1024,heap_free_b/1024);
+        kprintf("Memoria comprimida (zram): %s | %lu paginas (%lu MB) guardadas en %lu KB, %lu de ceros | %lu paginas de archivo soltadas\n",kzram_on()?"activa":"apagada",zp,zp*4/1024,zb/1024,zz,zd); }
+    else if(streq(l,"zram si")){ kzram_set(1); kprintf("memoria comprimida: activa\n"); }
+    else if(streq(l,"zram no")){ kzram_set(0); kprintf("memoria comprimida: apagada\n"); }
     else if(streq(l,"probar-ram")) cmd_probar_ram();
     else if(streq(l,"heap")){ u64 u,f,m; heap_stats(&u,&f,&m); kprintf("heap: total %lu KB | usado %lu B | libre %lu B | bloque libre mayor %lu B\n",heap_total/1024,u,f,m); }
     else if(streq(l,"uptime")) kprintf("%u.%u s\n",ticks/100,(ticks%100)/10);
