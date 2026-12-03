@@ -1,0 +1,56 @@
+name: windows
+# Capa de Windows: compila programas .exe de prueba (mingw) y los ejecuta con Wine dentro de kng (tools/ci/wine.txt).
+on:
+  workflow_dispatch:
+    inputs:
+      lista: { description: "archivo de comandos", default: "tools/ci/wine.txt" }
+      ram: { description: "RAM de la VM", default: "4G" }
+      grafico: { description: "modo grafico (ISO con GRUB, escritorio y terminal grafica)", default: "no" }
+      imagen: { description: "maquina de GitHub", default: "ubuntu-24.04" }
+jobs:
+  diag:
+    runs-on: ${{ inputs.imagen }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Herramientas
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 gcc gcc-multilib binutils python3 debootstrap debian-archive-keyring cpio gzip grub-pc-bin xorriso mtools gcc-mingw-w64-x86-64
+      - name: Compilar kernel de 64 bits
+        run: make -C kernel64
+      - name: Debian real (cache)
+        uses: actions/cache@v4
+        with:
+          path: build/debian.cpio.gz
+          key: debian-${{ hashFiles('tools/mkdebian.sh', 'tools/rootfs-es/**') }}
+      - name: Ejecutar lista
+        run: |
+          [ -f build/debian.cpio.gz ] || bash tools/mkdebian.sh
+          zcat build/debian.cpio.gz > debian.cpio
+          python3 tools/mkrootfs.py --debian kng-extra.cpio 2>/dev/null
+          mkdir -p www; echo "hola desde el anfitrion" > www/hola.txt
+          x86_64-w64-mingw32-gcc -O2 tools/ci/windows/hola.c -o www/hola.exe && x86_64-w64-mingw32-gcc -O2 -mwindows tools/ci/windows/ventana.c -o www/ventana.exe && ls -la www
+          ( cd www && python3 -m http.server 18090 > ../http.log 2>&1 & )
+          ( python3 tools/ci_upload.py 18091 > upload.log 2>&1 & )
+          sleep 1
+          if [ "${{ inputs.grafico }}" = "si" ]; then
+            # ISO minima con GRUB: GRUB pone el modo de video (igual que en la VM del usuario) y la opcion 'terminal' abre la terminal grafica
+            mkdir -p gui/boot/grub; cp kernel64/kng-kernel64.elf debian.cpio kng-extra.cpio gui/boot/
+            printf 'set timeout=0\nmenuentry "kng" {\n  multiboot /boot/kng-kernel64.elf terminal\n  module /boot/debian.cpio\n  module /boot/kng-extra.cpio\n  boot\n}\n' > gui/boot/grub/grub.cfg
+            grub-mkrescue -d /usr/lib/grub/i386-pc -o gui.iso gui 2>&1 | tail -1
+            KNG_PROMPT='/> ' QMON=/tmp/qmon.sock KELF=kernel64/kng-kernel64.elf python3 tools/ci_drive.py "${{ inputs.lista }}" diag.log -- qemu-system-x86_64 -monitor unix:/tmp/qmon.sock,server,nowait -cdrom gui.iso -boot d -vga std -display none -serial stdio -m ${{ inputs.ram }} -netdev user,id=n0 -object filter-dump,id=f1,netdev=n0,file=net.pcap -device e1000,netdev=n0 || true
+          else
+            QMON=/tmp/qmon.sock KELF=kernel64/kng-kernel64-text.elf python3 tools/ci_drive.py "${{ inputs.lista }}" diag.log -- qemu-system-x86_64 -monitor unix:/tmp/qmon.sock,server,nowait -kernel kernel64/kng-kernel64-text.elf -initrd debian.cpio,kng-extra.cpio -display none -serial stdio -m ${{ inputs.ram }} -netdev user,id=n0 -object filter-dump,id=f1,netdev=n0,file=net.pcap -device e1000,netdev=n0 || true
+          fi
+          echo "=== diag ==="; cat diag.log
+          for f in subidas/*.xwd; do [ -f "$f" ] && python3 tools/xwd2png.py "$f" "${f%.xwd}.png" || true; done
+          sudo apt-get install -y tcpdump > /dev/null 2>&1 || true
+          echo "=== DNS en la red ==="; sudo tcpdump -nn -tt -r net.pcap 'udp port 53' 2>&1 | head -80 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: |
+            *.log
+            net.pcap
+            subidas/*.png
+            *.ppm

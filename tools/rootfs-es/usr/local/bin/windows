@@ -1,0 +1,12 @@
+#!/bin/sh
+# windows <programa.exe> [argumentos]: ejecuta un programa de Windows con la capa de compatibilidad (Wine) en Virú OS.
+# Sin argumentos: muestra el disco C: de Windows.
+if ! command -v wine >/dev/null 2>&1; then
+  echo "La capa de Windows no esta instalada. Instalala con:  instalar wine"; exit 1
+fi
+export WINEDEBUG=${WINEDEBUG:--all} WINEPREFIX=${WINEPREFIX:-/root/.wine}
+[ $# -eq 0 ] && { echo "Disco C: de Windows: $WINEPREFIX/drive_c"; ls "$WINEPREFIX/drive_c" 2>/dev/null; exit 0; }
+[ -d "$WINEPREFIX/drive_c" ] || echo "Preparando el disco C: de Windows (solo la primera vez, puede tardar 1 o 2 minutos)..."
+case "$1" in *.msi|*.MSI) exec wine msiexec /i "$@" ;; esac
+cd "$(dirname "$1")" 2>/dev/null
+exec wine "$@"

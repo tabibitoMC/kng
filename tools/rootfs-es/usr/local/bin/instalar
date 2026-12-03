@@ -43,6 +43,8 @@ for p in "$@"; do
       lista="$lista $pantalla_base libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw libreoffice-math libreoffice-l10n-es fonts-noto-core" ;;
     openoffice)
       lista="$lista $pantalla_base"; OO=1 ;;
+    wine|windows)                                # capa de Windows: programas .exe de 64 bits (Wine)
+      lista="$lista $pantalla_base wine wine64 fonts-wine"; WINE=1 ;;
     *) lista="$lista $p" ;;
   esac
 done
@@ -63,5 +65,10 @@ if [ -n "$OO" ]; then
   tar xzf oo.tar.gz && rm -f oo.tar.gz && dpkg -i es/DEBS/*.deb es/DEBS/desktop-integration/*.deb 2>&1 | tail -5
   cd / && rm -rf /tmp/oo
   [ -x /opt/openoffice4/program/soffice ] && ln -sf /opt/openoffice4/program/soffice /usr/local/bin/openoffice && echo "OpenOffice instalado. Abrelo con:  openoffice -writer"
+fi
+if [ -n "$WINE" ]; then
+  [ -x /usr/bin/wine ] || { [ -x /usr/lib/wine/wine64 ] && ln -sf /usr/lib/wine/wine64 /usr/local/bin/wine; }
+  echo "Capa de Windows lista. Abre un programa .exe con doble clic en Archivos, o:  windows programa.exe"
+  echo "(La primera vez Wine prepara el disco C: y tarda un poco. Solo programas de Windows de 64 bits.)"
 fi
 echo "Listo."
