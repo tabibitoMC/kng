@@ -212,9 +212,10 @@ static void task_prepare(Task *t,const struct regs *fr){      /* pila de kernel:
 static void shm_free(KObj *o);
 static void obj_unref(KObj *o){ if(o&&--o->refs<=0){ if(o->kind==12) shm_free(o); if(o->data) kfree(o->data); kfree(o); } }
 static void pty_ref(int dev); static void pty_unref(int dev);
+static void scm_drop(int sk);
 static void fd_close(FD *f){
     if(f->type==3||f->type==4){ struct Pipe *p=f->pipe; if(f->type==3) p->readers--; else p->writers--; if(p->readers<=0&&p->writers<=0) kfree(p); }
-    else if(f->type==5) sock_unref(f->aux);
+    else if(f->type==5){ int sk=f->aux; sock_unref(sk); if(sock_family(sk)<0) scm_drop(sk); }
     else if(f->type==2||f->type==10){ if(f->type==10) pty_unref(f->aux); fs_node_unref(f->node); }
     else if(f->type==6||f->type==7||f->type==8||f->type==11||f->type==12||(f->type==10&&f->obj)) obj_unref(f->obj);
     memset(f,0,sizeof *f);

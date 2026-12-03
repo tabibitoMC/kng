@@ -171,7 +171,8 @@ static u64 sys_getsockopt(u64 fdn,u64 level,u64 opt,u64 val,u64 lenva){
 static u64 sys_shutdown(u64 fdn,u64 how){ int s=fd_sock(fdn); if(s<0) return RET_ERR(fdn<MAXFD&&CP->fd[fdn].type?ENOTSOCK:EBADF); int r=sock_shutdown(s,(int)how); return r<0?RET_ERR(-r):0; }
 
 /* descriptores pasados por AF_UNIX (SCM_RIGHTS): se guardan junto al socket que los recibira */
-static struct { int sock; FD fd; } scm_q[128];
+static struct { int sock; u32 seq; FD fd; } scm_q[128]; static u32 scm_seq;
+static void scm_drop(int sk){ for(int q=0;q<128;q++) if(scm_q[q].fd.type&&scm_q[q].sock==sk){ FD t=scm_q[q].fd; memset(&scm_q[q],0,sizeof scm_q[q]); fd_close(&t); } }   /* socket cerrado: se tiran sus descriptores pendientes */
 static u64 sys_sendmsg(u64 fdn,u64 msgva,u64 flags){
     int s=fd_sock(fdn); if(s<0) return RET_ERR(fdn<MAXFD&&CP->fd[fdn].type?ENOTSOCK:EBADF);
     u64 m[7]; if(ucopy_from(CP,m,msgva,56)) return RET_ERR(EFAULT);
@@ -181,10 +182,10 @@ static u64 sys_sendmsg(u64 fdn,u64 msgva,u64 flags){
     if(ctl&&ctllen>=16&&sock_family(s)==1){
         u8 cb[256]; u64 cl=ctllen>sizeof cb?sizeof cb:ctllen; if(ucopy_from(CP,cb,ctl,cl)) return RET_ERR(EFAULT);
         for(u64 off=0;off+16<=cl;){ u64 len=*(u64*)(cb+off); int lvl=*(int*)(cb+off+8), typ=*(int*)(cb+off+12); if(len<16||off+len>cl) break;
-            if(lvl==1&&typ==1){ int nfd=(int)((len-16)/4); int peer=sock_peer(s);
+            if(lvl==1&&typ==1){ int nfd=(int)((len-16)/4); int peer=sock_peer(s); u32 sq=++scm_seq;
                 for(int k=0;k<nfd;k++){ int fx=*(int*)(cb+off+16+k*4); if(fx<0||fx>=MAXFD||!CP->fd[fx].type) return RET_ERR(EBADF);
                     int slot=-1; for(int q=0;q<128;q++) if(!scm_q[q].fd.type){ slot=q; break; } if(slot<0) return RET_ERR(ENOMEM);
-                    fd_dup_into(&scm_q[slot].fd,&CP->fd[fx]); scm_q[slot].sock=peer>=0?peer:s; } }
+                    fd_dup_into(&scm_q[slot].fd,&CP->fd[fx]); scm_q[slot].sock=peer>=0?peer:s; scm_q[slot].seq=sq; } }
             off+=(len+7)&~7ull; } }
     { int pe=sock_peer(s); if(pe>=0&&pe<NPASS) sock_sender[pe]=cur->pid; }
     u32 ip=0; u16 port=0; char up[108]; int pl=0, fam=0, have=0;
@@ -219,8 +220,13 @@ static u64 sys_recvmsg(u64 fdn,u64 msgva,u64 flags){
     u64 off=0; for(u64 i=0;i<iovlen&&off<(u64)r;i++){ u64 v[2]; ucopy_from(CP,v,iov+i*16,16); u64 c=v[1]; if(c>(u64)r-off) c=(u64)r-off; if(c&&ucopy_to(CP,v[0],netbuf+off,c)) return RET_ERR(EFAULT); off+=c; }
     if(m[0]&&sock_family(s)==2) put_sockaddr(m[0],msgva+8,2,ip,port,"",0);
     u64 cused=0;
-    if(ctl&&ctllen>=16){
-        int got[8],ng=0; for(int q=0;q<128&&ng<8;q++) if(scm_q[q].fd.type&&scm_q[q].sock==s){ int nf=fd_alloc(CP,0); if(nf<0) break; fd_dup_into(&CP->fd[nf],&scm_q[q].fd); CP->fd[nf].cloexec=(flags&0x40000000)?1:0; fd_close(&scm_q[q].fd); scm_q[q].sock=0; got[ng++]=nf; }
+    if(!(flags&MSG_PEEK)&&(!ctl||ctllen<20)&&sock_family(s)==1){ u32 b=0; int h=0;
+        for(int q=0;q<128;q++) if(scm_q[q].fd.type&&scm_q[q].sock==s&&(!h||(int)(scm_q[q].seq-b)<0)){ b=scm_q[q].seq; h=1; }
+        if(h) for(int q=0;q<128;q++) if(scm_q[q].fd.type&&scm_q[q].sock==s&&scm_q[q].seq==b){ FD t=scm_q[q].fd; memset(&scm_q[q],0,sizeof scm_q[q]); fd_close(&t); } }
+    if(ctl&&ctllen>=16&&!(flags&MSG_PEEK)){
+        int got[8],ng=0; u32 best=0; int hv=0;                                         /* solo los descriptores del mensaje mas antiguo, en orden */
+        for(int q=0;q<128;q++) if(scm_q[q].fd.type&&scm_q[q].sock==s&&(!hv||(int)(scm_q[q].seq-best)<0)){ best=scm_q[q].seq; hv=1; }
+        if(hv) for(int q=0;q<128&&ng<8;q++) if(scm_q[q].fd.type&&scm_q[q].sock==s&&scm_q[q].seq==best){ int nf=fd_alloc(CP,0); if(nf<0) break; fd_dup_into(&CP->fd[nf],&scm_q[q].fd); CP->fd[nf].cloexec=(flags&0x40000000)?1:0; fd_close(&scm_q[q].fd); scm_q[q].sock=0; got[ng++]=nf; }
         u8 cb[96]; memset(cb,0,sizeof cb);
         if(ng&&16+4*(u64)ng<=ctllen){ *(u64*)cb=16+4*(u64)ng; *(int*)(cb+8)=1; *(int*)(cb+12)=1; for(int k=0;k<ng;k++) *(int*)(cb+16+k*4)=got[k];
             cused=(16+4*(u64)ng+7)&~7ull; }
