@@ -1,4 +1,4 @@
-# Oficina real (LibreOffice de Debian) sobre kng: instalar, convertir un documento a PDF sin ventana
+# Oficina real (LibreOffice de Debian) sobre viru: instalar, convertir un documento a PDF sin ventana
 240|actualizar
 1500|instalar libreoffice-writer libreoffice-calc fonts-dejavu-core
 20|ejecutar /bin/sh -c "printf 'Hola desde Viru OS\nLibreOffice real\n' > /tmp/a.txt"

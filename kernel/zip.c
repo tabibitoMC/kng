@@ -1,5 +1,5 @@
 #include "zip.h"
-#include "kng.h"
+#include "viru.h"
 
 static uint32_t crc_tab[256];
 static int crc_ok;
@@ -456,7 +456,7 @@ static FsNode *mkpath(FsNode *base, const char *path, int upto_last) {
             return d;
     }
 }
-int kng_inflate(const uint8_t *in, int n, uint8_t *out, int outmax) {
+int viru_inflate(const uint8_t *in, int n, uint8_t *out, int outmax) {
     return inflate_raw(in, n, out, outmax);
 }
 int zip_extract(FsNode *zf, FsNode *dest) {

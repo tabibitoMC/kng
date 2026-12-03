@@ -1,10 +1,10 @@
-#ifndef KNG_H
-#define KNG_H
+#ifndef VIRU_H
+#define VIRU_H
 #include <stdint.h>
 #include <stddef.h>
-#define KNG_VERSION "0.7"
-#ifndef KNG_ARCH
-#define KNG_ARCH "i386, 32 bits"
+#define VIRU_VERSION "0.7"
+#ifndef VIRU_ARCH
+#define VIRU_ARCH "i386, 32 bits"
 #endif
 void *kmalloc(size_t n);
 void kfree(void *p);

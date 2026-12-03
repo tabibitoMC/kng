@@ -1,6 +1,6 @@
 #ifndef KBD_H
 #define KBD_H
-#include "kng.h"
+#include "viru.h"
 enum { KBD_US = 0,
        KBD_LATAM = 1,
        KBD_ES = 2 };

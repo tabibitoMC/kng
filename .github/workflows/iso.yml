@@ -16,7 +16,7 @@ jobs:
           path: build/debian.cpio.gz
           key: debian-${{ hashFiles('tools/mkdebian.sh', 'tools/rootfs-es/**') }}
       - name: Construir ISO
-        run: KNG_DEBIAN=1 bash tools/build-iso.sh
+        run: VIRU_DEBIAN=1 bash tools/build-iso.sh
       - name: Publicar en Releases
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |

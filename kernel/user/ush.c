@@ -8,9 +8,9 @@ static int streq(const char *a, const char *b) {
 }
 void _start(void) {
     char line[64];
-    puts_("\nkng-sh: shell de usuario (ring 3). help | pid | exit | utest crash forktest\n");
+    puts_("\nviru-sh: shell de usuario (ring 3). help | pid | exit | utest crash forktest\n");
     for (;;) {
-        puts_("kng$ ");
+        puts_("viru$ ");
         int n = 0;
         for (;;) {
             char c;
@@ -57,7 +57,7 @@ void _start(void) {
         }
         if (pid == 0) {
             exec(line);
-            puts_("kng-sh: no existe: ");
+            puts_("viru-sh: no existe: ");
             puts_(line);
             puts_("\n");
             exit(127);

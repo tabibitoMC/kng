@@ -756,7 +756,7 @@ static void draw_topbar(void) {
         fill(0, BARH - 1, gw, 1, 0x000000, 90);
         crown(12, 6, 22, 0xe9e9e9, 0xe9e9e9, 235);
         int top = win_top();
-        const char *ap = top >= 0 ? wins[top].title : "Finder de kng";
+        const char *ap = top >= 0 ? wins[top].title : "Finder de viru";
         char ab[28];
         k_strcpy(ab, ap, sizeof ab);
         int ex = text_bold(44, 6, ab, 0xffffff);
@@ -2025,8 +2025,8 @@ static void apagar(int reboot) {
         }
     }
     if (reboot) {
-        if (kngfs_active())
-            (void)kngfs_save();
+        if (virufs_active())
+            (void)virufs_save();
         kreboot();
     } else
         khalt();
@@ -2158,7 +2158,7 @@ static void sha256_hex(const char *m, char *out) {
 }
 static void clave_hash(const char *sal, const char *pw, char *out) {
     char m[200] = "";
-    cat(m, sizeof m, "kng:");
+    cat(m, sizeof m, "viru:");
     cat(m, sizeof m, sal);
     cat(m, sizeof m, ":");
     cat(m, sizeof m, pw);
@@ -2193,14 +2193,14 @@ static void cuenta_crear(const char *user, const char *pw) {
     cfg_set("sal", sal);
     cfg_set("clave", h);
     k_strcpy(cu_user, user, sizeof cu_user);
-    (void)kngfs_save();
+    (void)virufs_save();
 }
 static void cuenta_quitar(void) {
     cfg_set("usuario", "");
     cfg_set("sal", "");
     cfg_set("clave", "");
     cu_user[0] = 0;
-    (void)kngfs_save();
+    (void)virufs_save();
 }
 
 typedef struct {

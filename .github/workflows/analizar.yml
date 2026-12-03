@@ -1,5 +1,5 @@
 name: analizar
-# Desensambla un binario de un paquete de Debian alrededor de una direccion (para entender un fallo dentro de kng)
+# Desensambla un binario de un paquete de Debian alrededor de una direccion (para entender un fallo dentro de viru)
 on:
   workflow_dispatch:
     inputs:

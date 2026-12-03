@@ -1,8 +1,8 @@
 #include "disk.h"
 #include "fs.h"
 
-#define KNGFS_MAGIC "KNGFS001"
-#define KNGFS_MAXB (1536u * 1024 * 1024)
+#define VIRUFS_MAGIC "KNGFS001"
+#define VIRUFS_MAXB (1536u * 1024 * 1024)
 
 #ifdef HOSTDISK
 static uint8_t fake[4 * 1024 * 1024];
@@ -381,7 +381,7 @@ static int nvme_init(void) {
                 if (sizeof(void *) == 4 && hi)
                     continue;
                 if (bar + 0x4000 > (16ull << 30)) {
-                    if (!kng_mmio_map || !kng_mmio_map(bar, 0x4000))
+                    if (!viru_mmio_map || !viru_mmio_map(bar, 0x4000))
                         continue;
                 }
                 pciw(b, d, fn, 0x04, pcir(b, d, fn, 0x04) | 0x06);
@@ -563,7 +563,7 @@ static uint32_t kbase, kcap;
 static uint32_t le32(const uint8_t *p) {
     return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
-static void kngfs_area(void) {
+static void virufs_area(void) {
     kbase = 0;
     kcap = disk_sectors();
     uint8_t m[512];
@@ -581,17 +581,17 @@ static void kngfs_area(void) {
         }
     }
 }
-int kngfs_active(void) {
+int virufs_active(void) {
     return mounted;
 }
-uint32_t kngfs_last_size(void) {
+uint32_t virufs_last_size(void) {
     return last_size;
 }
-int kngfs_save(void) {
+int virufs_save(void) {
     if (!mounted)
         return -1;
     int need = fs_serialize(0, 0);
-    if (need < 0 || (uint32_t)need > KNGFS_MAXB)
+    if (need < 0 || (uint32_t)need > VIRUFS_MAXB)
         return -2;
     uint32_t secs = ((uint32_t)need + 511) / 512;
     if (1 + secs > kcap)
@@ -605,7 +605,7 @@ int kngfs_save(void) {
         return -2;
     }
     memset(buf, 0, 512);
-    memcpy(buf, KNGFS_MAGIC, 8);
+    memcpy(buf, VIRUFS_MAGIC, 8);
     uint32_t v[2] = {(uint32_t)n, sum(buf + 512, (uint32_t)n)};
     memcpy(buf + 8, v, 8);
     int r = 0;
@@ -622,18 +622,18 @@ int kngfs_save(void) {
     }
     return r;
 }
-int kngfs_mount(void) {
+int virufs_mount(void) {
     if (mounted)
         return 0;
     if (disk_init())
         return -1;
-    kngfs_area();
+    virufs_area();
     uint8_t hd[512];
-    if (disk_read(kbase, hd, 1) || bcmp_(hd, KNGFS_MAGIC, 8))
+    if (disk_read(kbase, hd, 1) || bcmp_(hd, VIRUFS_MAGIC, 8))
         return -2;
     uint32_t v[2];
     memcpy(v, hd + 8, 8);
-    if (v[0] == 0 || v[0] > KNGFS_MAXB)
+    if (v[0] == 0 || v[0] > VIRUFS_MAXB)
         return -3;
     uint32_t secs = (v[0] + 511) / 512;
     if (1 + secs > kcap)
@@ -656,22 +656,22 @@ int kngfs_mount(void) {
     last_size = v[0];
     return 0;
 }
-int kngfs_format(void) {
+int virufs_format(void) {
     if (disk_init())
         return -1;
-    kngfs_area();
+    virufs_area();
     mounted = 1;
-    int r = kngfs_save();
+    int r = virufs_save();
     if (r)
         mounted = 0;
     return r;
 }
 
-void *(*kng_mmio_map)(uint64_t phys, uint64_t len);
-const uint8_t *(*kng_disk_image)(uint32_t *len);
-int kng_install(void) {
+void *(*viru_mmio_map)(uint64_t phys, uint64_t len);
+const uint8_t *(*viru_disk_image)(uint32_t *len);
+int viru_install(void) {
     uint32_t n = 0;
-    const uint8_t *img = kng_disk_image ? kng_disk_image(&n) : 0;
+    const uint8_t *img = viru_disk_image ? viru_disk_image(&n) : 0;
     if (!img || n < (1u << 20))
         return -1;
     if (disk_init())
@@ -723,16 +723,16 @@ int kng_install(void) {
     kbase = pstart;
     kcap = sz;
     mounted = 1;
-    if (kngfs_save())
+    if (virufs_save())
         return -5;
     return 0;
 }
-void kngfs_tick(void) {
+void virufs_tick(void) {
     if (!mounted || fs_gen() == saved_gen)
         return;
     uint32_t t = kticks();
     if ((int)(t - next_try) < 0)
         return;
     next_try = t + (last_size < (32u << 20) ? 500 : 18000);
-    (void)kngfs_save();
+    (void)virufs_save();
 }

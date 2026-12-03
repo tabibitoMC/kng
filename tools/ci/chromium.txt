@@ -1,4 +1,4 @@
-# Chromium con el lanzador de kng (como desde "Programas de Linux")
+# Chromium con el lanzador de viru (como desde "Programas de Linux")
 600|actualizar
 1500|instalar xterm chromium
 20|pantalla

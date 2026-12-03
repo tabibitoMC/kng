@@ -1,4 +1,4 @@
-#include "kng.h"
+#include "viru.h"
 #include "hda.h"
 #include "disk.h"
 
@@ -440,7 +440,7 @@ int hda_init(void) {
                         pci_wr(b, d, f, 0x44, v & ~7u);
                     }
                     if (a + 0x4000 > (16ull << 30)) {
-                        if (!kng_mmio_map || !kng_mmio_map(a, 0x4000))
+                        if (!viru_mmio_map || !viru_mmio_map(a, 0x4000))
                             continue;
                     }
                     hb = (volatile u8 *)(uintptr_t)a;

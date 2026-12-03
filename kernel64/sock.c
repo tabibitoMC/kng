@@ -1,4 +1,4 @@
-#include "kng.h"
+#include "viru.h"
 #include "net.h"
 #include "sock.h"
 

@@ -1,7 +1,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdarg.h>
-#include "kng.h"
+#include "viru.h"
 void gfx_set_bpp(int bpp);
 #include "gui.h"
 #include "disk.h"
@@ -1310,7 +1310,7 @@ static struct regs *syscall_dispatch(struct regs *r) {
     return r;
 }
 static struct regs *user_fault(struct regs *r, uint32_t cr2) {
-    kprintf("[kng] proceso %u (%s) terminado: excepcion %u (%s) eip=0x%x", current->id, current->name, r->int_no,
+    kprintf("[viru] proceso %u (%s) terminado: excepcion %u (%s) eip=0x%x", current->id, current->name, r->int_no,
             r->int_no < 15 ? exc_names[r->int_no] : "reservada", r->eip);
     if (r->int_no == 14)
         kprintf(" cr2=0x%x err=0x%x", cr2, r->err);
@@ -1328,7 +1328,7 @@ static void cmd_sh(void) {
     }
     while (t->state != T_DEAD)
         __asm__ volatile("hlt");
-    kprintf("[kng] ush termino (codigo %d)\n", t->exit_code);
+    kprintf("[viru] ush termino (codigo %d)\n", t->exit_code);
 }
 static void cmd_run(const char *name) {
     struct task *t = proc_spawn(name);
@@ -1340,9 +1340,9 @@ static void cmd_run(const char *name) {
     while (t->state != T_DEAD && (int32_t)(ticks - e) < 0)
         __asm__ volatile("hlt");
     if (t->state == T_DEAD)
-        kprintf("[kng] '%s' termino: codigo %d%s\n", name, t->exit_code, t->killed ? " (matado por excepcion)" : "");
+        kprintf("[viru] '%s' termino: codigo %d%s\n", name, t->exit_code, t->killed ? " (matado por excepcion)" : "");
     else
-        kprintf("[kng] '%s' sigue ejecutandose (id %u). Usa 'kill %u'.\n", name, t->id, t->id);
+        kprintf("[viru] '%s' sigue ejecutandose (id %u). Usa 'kill %u'.\n", name, t->id, t->id);
 }
 
 static volatile uint32_t busy_n, st_a, st_b;
@@ -1491,7 +1491,7 @@ static void selftest(void) {
 }
 
 static void cmd_info(void) {
-    kprintf("kng-kernel %s (%s, Multiboot)\n", KNG_VERSION, KNG_ARCH);
+    kprintf("viru-kernel %s (%s, Multiboot)\n", VIRU_VERSION, VIRU_ARCH);
     kprintf("Parte de Viru OS. PMM, paginacion, heap, hilos, procesos ring 3, ELF, syscalls, red.\n");
 }
 static void run(char *l) {
@@ -1603,16 +1603,16 @@ static inline void outw(uint16_t p, uint16_t v) {
     __asm__ volatile("outw %0,%1" ::"a"(v), "Nd"(p));
 }
 void kreboot(void) {
-    if (kngfs_active())
-        (void)kngfs_save();
+    if (virufs_active())
+        (void)virufs_save();
     outb(0x64, 0xFE);
     for (;;)
         __asm__ volatile("hlt");
 }
 void khalt(void) {
     kprintf("Apagando...\n");
-    if (kngfs_active())
-        (void)kngfs_save();
+    if (virufs_active())
+        (void)virufs_save();
     outw(0x604, 0x2000);
     outw(0xB004, 0x2000);
     outw(0x4004, 0x3400);
@@ -1656,7 +1656,7 @@ void kmain(uint32_t magic, struct mb_info *mi) {
         fb_h = mi->fb_h;
         fb_ok = 1;
     }
-    kprintf("== kng-kernel %s :: Viru OS ==\n", KNG_VERSION);
+    kprintf("== viru-kernel %s :: Viru OS ==\n", VIRU_VERSION);
     if (magic != 0x2BADB002) {
         kprintf("Arranque no Multiboot (magic=0x%x). Detenido.\n", magic);
         for (;;)
@@ -1717,7 +1717,7 @@ void kmain(uint32_t magic, struct mb_info *mi) {
     kprintf("Escribe 'help'.\n");
     char line[128];
     int n = 0;
-    kprintf("kng> ");
+    kprintf("viru> ");
     for (;;) {
         int c = getc_nb();
         if (c < 0) {
@@ -1731,7 +1731,7 @@ void kmain(uint32_t magic, struct mb_info *mi) {
             line[n] = 0;
             run(line);
             n = 0;
-            kprintf("kng> ");
+            kprintf("viru> ");
         } else if (c == '\b') {
             if (n > 0) {
                 n--;

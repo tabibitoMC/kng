@@ -5,5 +5,5 @@
 FsNode *zip_create(FsNode *src, FsNode *dir, const char *name);
 
 int zip_extract(FsNode *zf, FsNode *dest);
-int kng_inflate(const uint8_t *in, int n, uint8_t *out, int outmax);
+int viru_inflate(const uint8_t *in, int n, uint8_t *out, int outmax);
 #endif

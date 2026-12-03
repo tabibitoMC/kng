@@ -1235,7 +1235,7 @@ static u64 sndctl_ioctl(u64 req, u64 arg) {
         static u8 ci[376];
         memset(ci, 0, sizeof ci);
         k_strcpy((char *)ci + 8, "Viru", 16);
-        k_strcpy((char *)ci + 24, "kng", 16);
+        k_strcpy((char *)ci + 24, "viru", 16);
         k_strcpy((char *)ci + 40, "Viru OS", 32);
         k_strcpy((char *)ci + 72, "Sonido de Viru OS", 80);
         k_strcpy((char *)ci + 168, "Viru OS", 80);

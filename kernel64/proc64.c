@@ -1,6 +1,6 @@
 #include <stdint.h>
 #include <stddef.h>
-#include "kng.h"
+#include "viru.h"
 #include "fs.h"
 static uint32_t fs_now_fn(void);
 static uint64_t wall_sec(void);
@@ -1283,9 +1283,9 @@ static void etc_defaults(void) {
         return;
     static const struct {
         const char *n, *d;
-    } L[] = {{"hosts", "127.0.0.1 localhost\n10.0.2.15 kng\n"}, {"hostname", "kng\n"}, {"passwd", "root:x:0:0:root:/root:/bin/sh\nnobody:x:65534:65534:nobody:/:/bin/false\n"}, {"group", "root:x:0:\nnogroup:x:65534:\n"}, {"nsswitch.conf", "passwd: files\ngroup: files\nhosts: files dns\n"}, {"os-release", "NAME=\"Viru OS\"\nID=kng\nPRETTY_NAME=\"Viru OS (kng)\"\n"}, {"asound.conf", "# Sonido de Viru OS: todo programa ALSA (Chrome, Brave, Firefox...) sale por /dev/dsp\n"
-                                                                                                                                                                                                                                                                                                                                                                                               "pcm.!default { type plug slave { pcm \"kngdsp\" format S16_LE rate 48000 channels 2 } hint { show on description \"Viru OS\" } }\n"
-                                                                                                                                                                                                                                                                                                                                                                                               "pcm.kngdsp { type file slave.pcm \"null\" file \"/dev/dsp\" format \"raw\" }\n"
+    } L[] = {{"hosts", "127.0.0.1 localhost\n10.0.2.15 viru\n"}, {"hostname", "viru\n"}, {"passwd", "root:x:0:0:root:/root:/bin/sh\nnobody:x:65534:65534:nobody:/:/bin/false\n"}, {"group", "root:x:0:\nnogroup:x:65534:\n"}, {"nsswitch.conf", "passwd: files\ngroup: files\nhosts: files dns\n"}, {"os-release", "NAME=\"Viru OS\"\nID=viru\nPRETTY_NAME=\"Viru OS (viru)\"\n"}, {"asound.conf", "# Sonido de Viru OS: todo programa ALSA (Chrome, Brave, Firefox...) sale por /dev/dsp\n"
+                                                                                                                                                                                                                                                                                                                                                                                               "pcm.!default { type plug slave { pcm \"virudsp\" format S16_LE rate 48000 channels 2 } hint { show on description \"Viru OS\" } }\n"
+                                                                                                                                                                                                                                                                                                                                                                                               "pcm.virudsp { type file slave.pcm \"null\" file \"/dev/dsp\" format \"raw\" }\n"
                                                                                                                                                                                                                                                                                                                                                                                                "ctl.!default { type hw card 0 }\n"},
              {"machine-id", "6b6e6700000040008000000000000001\n"}};
     for (unsigned i = 0; i < sizeof L / sizeof *L; i++)
@@ -1634,7 +1634,7 @@ static u64 sys_brk(u64 want) {
     CP->brk = want;
     return CP->brk;
 }
-static const char *UN[6] = {"Linux", "kng", "6.1.0-kng", "kng-compat 1", "x86_64", "(none)"};
+static const char *UN[6] = {"Linux", "viru", "6.1.0-viru", "viru-compat 1", "x86_64", "(none)"};
 
 static u64 sys_clone(struct regs *r, u64 flags, u64 stack, u64 ptid, u64 ctid, u64 tls) {
     int thread = (flags & 0x10000) != 0;

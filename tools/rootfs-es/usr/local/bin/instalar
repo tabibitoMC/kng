@@ -20,9 +20,9 @@ agrega_repo() {   # nombre url-llave archivo-llave linea-del-repo
 }
 pantalla_base="xvfb xterm xfonts-base xauth x11-utils x11-xserver-utils fonts-dejavu-core fonts-liberation fonts-noto-cjk libgl1 libgl1-mesa-dri matchbox-window-manager"
 
-arregla_wine() {   # el script de Debian de wine (update-alternatives) falla en kng: se hacen los enlaces a mano
+arregla_wine() {   # el script de Debian de wine (update-alternatives) falla en viru: se hacen los enlaces a mano
   for f in /usr/bin/*-stable; do [ -e "$f" ] || continue; b=$(basename "$f" -stable); [ -e "/usr/bin/$b" ] || ln -s "$f" "/usr/bin/$b"; done
-  for p in wine; do i=/var/lib/dpkg/info/$p.postinst; [ -f "$i" ] && ! grep -q kng-arreglado "$i" && { cp "$i" "$i.orig"; printf '#!/bin/sh\n# kng-arreglado\nexit 0\n' > "$i"; }; done
+  for p in wine; do i=/var/lib/dpkg/info/$p.postinst; [ -f "$i" ] && ! grep -q viru-arreglado "$i" && { cp "$i" "$i.orig"; printf '#!/bin/sh\n# viru-arreglado\nexit 0\n' > "$i"; }; done
   dpkg --configure -a >/dev/null 2>&1
 }
 lista=""

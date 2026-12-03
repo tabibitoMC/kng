@@ -233,7 +233,7 @@ static int gen_proc(const char *path, char *o, int max) {
             return n;
         }
         if (!k_strcmp(p, "version")) {
-            PS("Linux version 6.1.0-kng (kng@viru) (gcc) #1 SMP kng-compat\n");
+            PS("Linux version 6.1.0-viru (viru@viru) (gcc) #1 SMP viru-compat\n");
             return n;
         }
         if (!k_strcmp(p, "uptime")) {
@@ -279,7 +279,7 @@ static int gen_proc(const char *path, char *o, int max) {
             return n;
         }
         if (!k_strcmp(p, "sys/kernel/osrelease")) {
-            PS("6.1.0-kng\n");
+            PS("6.1.0-viru\n");
             return n;
         }
         if (!k_strcmp(p, "sys/kernel/ostype")) {
@@ -287,7 +287,7 @@ static int gen_proc(const char *path, char *o, int max) {
             return n;
         }
         if (!k_strcmp(p, "sys/kernel/hostname")) {
-            PS("kng\n");
+            PS("viru\n");
             return n;
         }
         if (!k_strcmp(p, "sys/kernel/pid_max")) {

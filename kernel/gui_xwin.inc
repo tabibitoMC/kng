@@ -94,7 +94,7 @@ static const unsigned char *xw_fb(int *pw, int *ph, int *stride) {
 static void xw_icon_load(Win *w) {
     if (w->xicon || w->xpop)
         return;
-    char p[48] = "/tmp/.kng-xicon-";
+    char p[48] = "/tmp/.viru-xicon-";
     {
         static const char HX[] = "0123456789abcdef";
         char t[12];
@@ -298,7 +298,7 @@ static int xw_count_dock(int *idx) {
 }
 
 static void xw_sync(void) {
-    FsNode *f = fs_resolve(fs_root(), "/tmp/.kng-xwin");
+    FsNode *f = fs_resolve(fs_root(), "/tmp/.viru-xwin");
     static const char *lastd;
     static int lasts;
     static uint32_t lasth;
@@ -545,7 +545,7 @@ static int xw_find(uint32_t id) {
     return -1;
 }
 static void xw_requests(void) {
-    FsNode *f = fs_resolve(fs_root(), "/tmp/.kng-xreq");
+    FsNode *f = fs_resolve(fs_root(), "/tmp/.viru-xreq");
     if (!f || f->dir || !f->data || !f->size)
         return;
     static const char *ld;

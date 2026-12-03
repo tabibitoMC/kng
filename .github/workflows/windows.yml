@@ -1,5 +1,5 @@
 name: windows
-# Capa de Windows: compila programas .exe de prueba (mingw) y los ejecuta con Wine dentro de kng (tools/ci/wine.txt).
+# Capa de Windows: compila programas .exe de prueba (mingw) y los ejecuta con Wine dentro de viru (tools/ci/wine.txt).
 on:
   workflow_dispatch:
     inputs:
@@ -26,7 +26,7 @@ jobs:
         run: |
           [ -f build/debian.cpio.gz ] || bash tools/mkdebian.sh
           zcat build/debian.cpio.gz > debian.cpio
-          python3 tools/mkrootfs.py --debian kng-extra.cpio 2>/dev/null
+          python3 tools/mkrootfs.py --debian viru-extra.cpio 2>/dev/null
           mkdir -p www; echo "hola desde el anfitrion" > www/hola.txt
           x86_64-w64-mingw32-gcc -O2 tools/ci/windows/hola.c -o www/hola.exe && x86_64-w64-mingw32-gcc -O2 -mwindows tools/ci/windows/ventana.c -o www/ventana.exe && ls -la www
           ( cd www && python3 -m http.server 18090 > ../http.log 2>&1 & )
@@ -34,12 +34,12 @@ jobs:
           sleep 1
           if [ "${{ inputs.grafico }}" = "si" ]; then
             # ISO minima con GRUB: GRUB pone el modo de video (igual que en la VM del usuario) y la opcion 'terminal' abre la terminal grafica
-            mkdir -p gui/boot/grub; cp kernel64/kng-kernel64.elf debian.cpio kng-extra.cpio gui/boot/
-            printf 'set timeout=0\nmenuentry "kng" {\n  multiboot /boot/kng-kernel64.elf terminal\n  module /boot/debian.cpio\n  module /boot/kng-extra.cpio\n  boot\n}\n' > gui/boot/grub/grub.cfg
+            mkdir -p gui/boot/grub; cp kernel64/viru-kernel64.elf debian.cpio viru-extra.cpio gui/boot/
+            printf 'set timeout=0\nmenuentry "viru" {\n  multiboot /boot/viru-kernel64.elf terminal\n  module /boot/debian.cpio\n  module /boot/viru-extra.cpio\n  boot\n}\n' > gui/boot/grub/grub.cfg
             grub-mkrescue -d /usr/lib/grub/i386-pc -o gui.iso gui 2>&1 | tail -1
-            KNG_PROMPT='/> ' QMON=/tmp/qmon.sock KELF=kernel64/kng-kernel64.elf python3 tools/ci_drive.py "${{ inputs.lista }}" diag.log -- qemu-system-x86_64 -monitor unix:/tmp/qmon.sock,server,nowait -cdrom gui.iso -boot d -vga std -display none -serial stdio -m ${{ inputs.ram }} -netdev user,id=n0 -object filter-dump,id=f1,netdev=n0,file=net.pcap -device e1000,netdev=n0 || true
+            VIRU_PROMPT='/> ' QMON=/tmp/qmon.sock KELF=kernel64/viru-kernel64.elf python3 tools/ci_drive.py "${{ inputs.lista }}" diag.log -- qemu-system-x86_64 -monitor unix:/tmp/qmon.sock,server,nowait -cdrom gui.iso -boot d -vga std -display none -serial stdio -m ${{ inputs.ram }} -netdev user,id=n0 -object filter-dump,id=f1,netdev=n0,file=net.pcap -device e1000,netdev=n0 || true
           else
-            QMON=/tmp/qmon.sock KELF=kernel64/kng-kernel64-text.elf python3 tools/ci_drive.py "${{ inputs.lista }}" diag.log -- qemu-system-x86_64 -monitor unix:/tmp/qmon.sock,server,nowait -kernel kernel64/kng-kernel64-text.elf -initrd debian.cpio,kng-extra.cpio -display none -serial stdio -m ${{ inputs.ram }} -netdev user,id=n0 -object filter-dump,id=f1,netdev=n0,file=net.pcap -device e1000,netdev=n0 || true
+            QMON=/tmp/qmon.sock KELF=kernel64/viru-kernel64-text.elf python3 tools/ci_drive.py "${{ inputs.lista }}" diag.log -- qemu-system-x86_64 -monitor unix:/tmp/qmon.sock,server,nowait -kernel kernel64/viru-kernel64-text.elf -initrd debian.cpio,viru-extra.cpio -display none -serial stdio -m ${{ inputs.ram }} -netdev user,id=n0 -object filter-dump,id=f1,netdev=n0,file=net.pcap -device e1000,netdev=n0 || true
           fi
           echo "=== diag ==="; cat diag.log
           for f in subidas/*.xwd; do [ -f "$f" ] && python3 tools/xwd2png.py "$f" "${f%.xwd}.png" || true; done

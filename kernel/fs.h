@@ -1,6 +1,6 @@
 #ifndef FS_H
 #define FS_H
-#include "kng.h"
+#include "viru.h"
 #define FS_NAME 96
 typedef struct FsNode {
     char name[FS_NAME];

@@ -110,7 +110,7 @@ static void test_mem(void) {
 
     CHECK(deep(1500) > 0, "pila: recursion de 6 MB");
 
-    int fd = memfd_create("kng", 0);
+    int fd = memfd_create("viru", 0);
     CHECK(fd >= 0, "memfd_create");
     CHECK(ftruncate(fd, 5 * 4096) == 0, "ftruncate del memfd");
     unsigned char *s = mmap(0, 5 * 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
@@ -316,7 +316,7 @@ static void test_files(void) {
     pread(fd, &c0, 1, 0);
     CHECK(c0 == 'A', "escribir en mapa privado no cambia el archivo");
     munmap(fm, 3 * 4096);
-    int sfd = shm_open("/kngtest", O_RDWR | O_CREAT, 0600);
+    int sfd = shm_open("/virutest", O_RDWR | O_CREAT, 0600);
     CHECK(sfd >= 0, "shm_open");
     ftruncate(sfd, 4096);
     char *sm = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, sfd, 0);
@@ -330,7 +330,7 @@ static void test_files(void) {
     int st = 0;
     waitpid(c, &st, 0);
     CHECK(sm[0] == 22, "shm_open: lo ve el padre");
-    shm_unlink("/kngtest");
+    shm_unlink("/virutest");
     munmap(sm, 4096);
     close(sfd);
     close(fd);
@@ -391,7 +391,7 @@ static void test_files(void) {
         if (dd)
             closedir(dd);
         CHECK(found, "/proc/self/fd lista los descriptores abiertos");
-        int m = (int)syscall(319, "kng-test", 0);
+        int m = (int)syscall(319, "viru-test", 0);
         if (m >= 0) {
             if (ftruncate(m, 4096) < 0)
                 m = -1;
@@ -412,7 +412,7 @@ static void test_files(void) {
     }
 
     {
-        int m = (int)syscall(319, "kng-hi", 0);
+        int m = (int)syscall(319, "viru-hi", 0);
         if (m >= 0 && ftruncate(m, 4096) < 0)
             m = -1;
         long fdbad = m >= 0 ? (((long)7 << 32) | (unsigned)m) : -1;

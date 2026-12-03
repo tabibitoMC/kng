@@ -1,6 +1,6 @@
 #ifndef NET_H
 #define NET_H
-#include "kng.h"
+#include "viru.h"
 int net_init(void);
 void net_poll(void);
 uint32_t net_mmio_addr(void);

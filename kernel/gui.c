@@ -30,7 +30,7 @@ enum { A_ABOUT,
 #define SGH 16
 #define SCELL 20
 #define NOTEMAX 3000
-#define KNGFS_CAP (2 * 1024 * 1024)
+#define VIRUFS_CAP (2 * 1024 * 1024)
 #define MAXW 24
 #define TB 30
 #define FMS 156
@@ -221,7 +221,7 @@ static const uint32_t *ico_get(int i) {
             ico_buf = kmalloc((size_t)9 * ICO_S * ICO_S * 4);
         if (!ico_buf)
             return 0;
-        if (kng_inflate(ICO_Z[tema], ICO_ZN[tema], (uint8_t *)ico_buf, 9 * ICO_S * ICO_S * 4) != 9 * ICO_S * ICO_S * 4) {
+        if (viru_inflate(ICO_Z[tema], ICO_ZN[tema], (uint8_t *)ico_buf, 9 * ICO_S * ICO_S * 4) != 9 * ICO_S * ICO_S * 4) {
             return 0;
         }
         ico_tema = tema;
@@ -1030,7 +1030,7 @@ static Win *open_app(int type) {
     w->aopen = 1;
     w->at0 = kticks();
     if (type == A_BROWSER)
-        nav(w, "kng://inicio", 0);
+        nav(w, "viru://inicio", 0);
     return w;
 }
 static int ext_is(const FsNode *f, const char *e);
@@ -1256,7 +1256,7 @@ static void term_cmd(Win *w, char *line) {
         tp(w, b);
     } else if (!k_strcmp(cmd, "instalar-sistema")) {
         uint32_t n = 0;
-        if (!kng_disk_image || !kng_disk_image(&n)) {
+        if (!viru_disk_image || !viru_disk_image(&n)) {
             tp(w, "Para instalar: arranca desde el USB y elige \"INSTALAR Virú OS en el disco duro\".\n");
         } else if (disk_init()) {
             tp(w, "No se encontro un disco duro (IDE, SATA o NVMe).\n");
@@ -1275,7 +1275,7 @@ static void term_cmd(Win *w, char *line) {
                 tp(w, "Instalando... no apagues la PC (de 1 a 3 minutos).\n");
                 dirty = 1;
                 render();
-                int r = kng_install();
+                int r = viru_install();
                 if (r == 0)
                     tp(w, "LISTO: Virú OS quedo instalado en el disco.\nRetira el USB y reinicia (escribe: reiniciar).\n");
                 else {
@@ -1288,12 +1288,12 @@ static void term_cmd(Win *w, char *line) {
             }
         }
     } else if (!k_strcmp(cmd, "guardar")) {
-        int r = kngfs_save();
-        tp(w, r == 0 ? "guardado en disco\n" : kngfs_active() ? "no se pudo guardar (disco lleno o error)\n"
-                                                              : "no hay disco KNGFS montado (usa: disco formatear si)\n");
+        int r = virufs_save();
+        tp(w, r == 0 ? "guardado en disco\n" : virufs_active() ? "no se pudo guardar (disco lleno o error)\n"
+                                                              : "no hay disco VIRUFS montado (usa: disco formatear si)\n");
     } else if (!k_strcmp(cmd, "disco")) {
         if (!k_strcmp(arg, "formatear si")) {
-            int r = kngfs_format();
+            int r = virufs_format();
             tp(w, r == 0 ? "disco listo: los archivos se guardan solos\n" : "no se pudo (no hay disco IDE/SATA o error de escritura)\n");
         } else {
             char b[120] = "";
@@ -1304,12 +1304,12 @@ static void term_cmd(Win *w, char *line) {
                 cat(b, 120, ", ");
                 cat_int(b, 120, (int)(disk_sectors() / 2048));
                 cat(b, 120, " MB, ");
-                cat(b, 120, kngfs_active() ? "montado (guardado automatico)" : "SIN formato kng");
+                cat(b, 120, virufs_active() ? "montado (guardado automatico)" : "SIN formato viru");
             } else
                 cat(b, 120, "no se encontro disco duro IDE ni SATA");
             tp(w, b);
             tp(w, "\n");
-            if (disk_init() == 0 && !kngfs_active())
+            if (disk_init() == 0 && !virufs_active())
                 tp(w, "Para usarlo: disco formatear si   (ATENCION: borra el inicio de ese disco)\n");
         }
     } else if (!k_strcmp(cmd, "write")) {
@@ -1443,7 +1443,7 @@ static void cfg_set(const char *key, const char *val) {
     FsNode *d = fs_resolve(fs_root(), "/Sistema");
     if (!d || !d->dir)
         return;
-    FsNode *f = fs_find(d, "kng.cfg");
+    FsNode *f = fs_find(d, "viru.cfg");
     char out[1024];
     int o = 0, kl = k_strlen(key), done = 0;
     if (f && f->data) {
@@ -1484,11 +1484,11 @@ static void cfg_set(const char *key, const char *val) {
         if (o < 1000)
             out[o++] = '\n';
     }
-    fs_create(d, "kng.cfg", out, o);
+    fs_create(d, "viru.cfg", out, o);
 }
 static int cfg_get(const char *key, char *val, int max) {
     val[0] = 0;
-    FsNode *f = fs_resolve(fs_root(), "/Sistema/kng.cfg");
+    FsNode *f = fs_resolve(fs_root(), "/Sistema/viru.cfg");
     if (!f || !f->data)
         return 0;
     int kl = k_strlen(key), i = 0;
@@ -1527,7 +1527,7 @@ static void set_layout(int l) {
 }
 static void cfg_search_url(const char *q, char *out, int max) {
     out[0] = 0;
-    FsNode *f = fs_resolve(fs_root(), "/Sistema/kng.cfg");
+    FsNode *f = fs_resolve(fs_root(), "/Sistema/viru.cfg");
     if (!f || !f->data)
         return;
     const char *d = f->data;
@@ -1582,7 +1582,7 @@ static const char *build_search(const char *url, int *len) {
     }
     a_raw("<title>Buscar</title><h1>Buscar</h1>");
     if (!q[0]) {
-        a_raw("<p>Escribe una o varias palabras en la barra de direcciones y pulsa Enter.</p><hr><p><a href=\"kng://inicio\">Volver al inicio</a></p>");
+        a_raw("<p>Escribe una o varias palabras en la barra de direcciones y pulsa Enter.</p><hr><p><a href=\"viru://inicio\">Volver al inicio</a></p>");
         *len = k_strlen(srcbuf);
         return srcbuf;
     }
@@ -1592,9 +1592,9 @@ static const char *build_search(const char *url, int *len) {
     static const struct {
         const char *u, *t, *kw;
     } PG[] = {
-        {"kng://inicio", "Inicio", "inicio bienvenida enlaces home principal"},
-        {"kng://ayuda", "Ayuda", "ayuda help navegador terminal comandos teclas buscar busqueda"},
-        {"kng://acerca", "Acerca de Virú OS", "acerca kernel autor sistema version nick kng"}};
+        {"viru://inicio", "Inicio", "inicio bienvenida enlaces home principal"},
+        {"viru://ayuda", "Ayuda", "ayuda help navegador terminal comandos teclas buscar busqueda"},
+        {"viru://acerca", "Acerca de Virú OS", "acerca kernel autor sistema version nick viru"}};
     int any = 0;
     for (int i = 0; i < 3; i++)
         if (ci_find(PG[i].t, k_strlen(PG[i].t), q) >= 0 || ci_find(PG[i].kw, k_strlen(PG[i].kw), q) >= 0) {
@@ -1631,11 +1631,11 @@ static const char *build_search(const char *url, int *len) {
             a_html(eu);
             a_raw("\">Buscar en el servidor configurado</a></p>");
             if (k_startswith(eu, "https://"))
-                a_raw("<p>Aviso: esa direccion usa https y kng aun no tiene TLS.</p>");
+                a_raw("<p>Aviso: esa direccion usa https y viru aun no tiene TLS.</p>");
         } else
-            a_raw("<p>No hay buscador web configurado. Los buscadores grandes usan https (kng aun no tiene TLS). Para usar uno por http, agrega en /Sistema/kng.cfg una linea como: buscador=http://10.0.2.2:8080/search?q=%s</p>");
+            a_raw("<p>No hay buscador web configurado. Los buscadores grandes usan https (viru aun no tiene TLS). Para usar uno por http, agrega en /Sistema/viru.cfg una linea como: buscador=http://10.0.2.2:8080/search?q=%s</p>");
     }
-    a_raw("<hr><p><a href=\"kng://inicio\">Volver al inicio</a></p>");
+    a_raw("<hr><p><a href=\"viru://inicio\">Volver al inicio</a></p>");
     *len = k_strlen(srcbuf);
     return srcbuf;
 }
@@ -1645,7 +1645,7 @@ static const char *page_src(Win *w, int *len) {
     const char *b = html_builtin(w->url, len);
     if (b)
         return b;
-    if (k_startswith(w->url, "kng://buscar"))
+    if (k_startswith(w->url, "viru://buscar"))
         return build_search(w->url, len);
     if (is_http(w->url)) {
         if (w->doc) {
@@ -1662,7 +1662,7 @@ static const char *page_src(Win *w, int *len) {
             esc_into(rawbuf, sizeof rawbuf, w->err[0] ? w->err : "Error desconocido");
             cat(rawbuf, sizeof rawbuf, "</p><p>");
             esc_into(rawbuf, sizeof rawbuf, w->url);
-            cat(rawbuf, sizeof rawbuf, "</p><hr><p>Si buscabas en la web: ejecuta <b>tools/kng-proxy.py</b> en tu PC (puerto 8080).</p><p><a href=\"kng://inicio\">Ir al inicio</a></p>");
+            cat(rawbuf, sizeof rawbuf, "</p><hr><p>Si buscabas en la web: ejecuta <b>tools/viru-proxy.py</b> en tu PC (puerto 8080).</p><p><a href=\"viru://inicio\">Ir al inicio</a></p>");
         }
         *len = k_strlen(rawbuf);
         return rawbuf;
@@ -1706,7 +1706,7 @@ static const char *page_src(Win *w, int *len) {
             return rawbuf;
         }
     }
-    return html_builtin("kng://error", len);
+    return html_builtin("viru://error", len);
 }
 static Win *http_owner;
 static void doc_free(Win *w) {
@@ -2028,12 +2028,12 @@ static void browser_go_typed(Win *w) {
         cat(u, sizeof u, "http://");
         cat(u, sizeof u, w->ebuf);
     } else if (!k_strcmp(w->ebuf, "inicio") || !k_strcmp(w->ebuf, "ayuda") || !k_strcmp(w->ebuf, "acerca") || !k_strcmp(w->ebuf, "error")) {
-        cat(u, sizeof u, "kng://");
+        cat(u, sizeof u, "viru://");
         cat(u, sizeof u, w->ebuf);
     } else {
         cfg_search_url(w->ebuf, u, sizeof u);
         if (!u[0]) {
-            cat(u, sizeof u, "kng://buscar?q=");
+            cat(u, sizeof u, "viru://buscar?q=");
             urlenc(u, sizeof u, w->ebuf);
         }
     }
@@ -3564,9 +3564,9 @@ static void draw_window_(int wi, int focused) {
                 char v[64] = "";
                 int ry = ky + 14 + i * 34;
                 if (i == 0)
-                    cat(v, 64, "kng-kernel " KNG_VERSION);
+                    cat(v, 64, "viru-kernel " VIRU_VERSION);
                 else if (i == 1)
-                    cat(v, 64, KNG_ARCH);
+                    cat(v, 64, VIRU_ARCH);
                 else if (i == 2) {
                     cat_int(v, 64, (int)(kram_kb() / 1024));
                     cat(v, 64, " MB");
@@ -3612,7 +3612,7 @@ static void draw_window_(int wi, int focused) {
                         text(cx + 20, cy + 44, "Si no aparece, mira la terminal: ahi sale el error.", C_DIM);
                     }
                 } else
-                    text(cx + 20, cy + 20, "El servidor X usa un formato que kng aun no muestra (se necesita 32 bits).", 0xd6dbe8);
+                    text(cx + 20, cy + 20, "El servidor X usa un formato que viru aun no muestra (se necesita 32 bits).", 0xd6dbe8);
             } else {
                 text(cx + 20, cy + 20, "Esperando al servidor X (Xvfb)...", 0xd6dbe8);
                 text(cx + 20, cy + 44, "Inicia: pantalla   (en la terminal)", C_DIM);
@@ -3870,7 +3870,7 @@ static void draw_window_(int wi, int focused) {
                     text_scaled(x + 16, y + 40, b, C_TXT, 32);
                     text(x + 16, y + 86, "RAM detectada", C_DIM);
                 } else if (k == 1) {
-                    int pct = by * 100 / (KNGFS_CAP);
+                    int pct = by * 100 / (VIRUFS_CAP);
                     if (pct < 1 && by > 0)
                         pct = 1;
                     b[0] = 0;
@@ -3885,9 +3885,9 @@ static void draw_window_(int wi, int focused) {
                     cat(b, 100, " carpetas");
                     text(x + 16, y + 104, b, C_DIM);
                 } else if (k == 2) {
-                    int ok = disk_sectors() && kngfs_active();
+                    int ok = disk_sectors() && virufs_active();
                     circle(x + 28, y + 58, 10, ok ? C_OK : C_WARN, 255);
-                    text_bold(x + 46, y + 50, ok ? "Guardado automatico" : disk_sectors() ? "Sin formato kng"
+                    text_bold(x + 46, y + 50, ok ? "Guardado automatico" : disk_sectors() ? "Sin formato viru"
                                                                                           : "Sin disco",
                               C_TXT);
                     clip_set(x + 16, y + 76, gwid - 32, 40);
@@ -4178,7 +4178,7 @@ static void draw_window_(int wi, int focused) {
                 int dy = oy + 206;
                 text_bold(cx + 20, dy, "Disco (donde se guardan tus datos al apagar)", C_TXT);
                 if (disk_init() == 0) {
-                    uint64_t cap = (uint64_t)disk_sectors() * 512u, used = kngfs_active() ? (uint64_t)kngfs_last_size() : 0;
+                    uint64_t cap = (uint64_t)disk_sectors() * 512u, used = virufs_active() ? (uint64_t)virufs_last_size() : 0;
                     hsize(cap, s1, 24);
                     b[0] = 0;
                     cat(b, 96, disk_kind());
@@ -4190,7 +4190,7 @@ static void draw_window_(int wi, int focused) {
                     uint64_t seg[1] = {used};
                     uint32_t col[1] = {ACCENT};
                     stor_bar(cx + 20, dy + 48, cw - 40, 22, seg, col, 1, cap);
-                    if (kngfs_active()) {
+                    if (virufs_active()) {
                         hsize(used, s1, 24);
                         b[0] = 0;
                         cat(b, 96, "Guardado: ");
@@ -4305,7 +4305,7 @@ static void draw_window_(int wi, int focused) {
                 char b[96];
                 text_bold(cx + 20, oy + 10, "Sistema", C_TXT);
                 b[0] = 0;
-                cat(b, 96, "Kernel: kng-kernel " KNG_VERSION " (" KNG_ARCH ")");
+                cat(b, 96, "Kernel: viru-kernel " VIRU_VERSION " (" VIRU_ARCH ")");
                 text(cx + 20, oy + 38, b, C_DIM);
                 b[0] = 0;
                 cat(b, 96, "Memoria RAM: ");
@@ -4336,7 +4336,7 @@ static void draw_window_(int wi, int focused) {
                 if (disk_init() == 0) {
                     cat(b, 96, disk_kind());
                     cat(b, 96, ", ");
-                    cat(b, 96, kngfs_active() ? "guardando datos" : "sin usar");
+                    cat(b, 96, virufs_active() ? "guardando datos" : "sin usar");
                 } else
                     cat(b, 96, "ninguno");
                 text(cx + 20, oy + 148, b, C_DIM);
@@ -5052,7 +5052,7 @@ void gui_frame(void) {
         }
     }
     snake_tick(t);
-    kngfs_tick();
+    virufs_tick();
     anim_tick();
     xw_tick(t);
     boot_tick();
@@ -5347,14 +5347,14 @@ static void settings_click(int lx, int ly, int cw, int ch) {
     } else if (set_tab == 2) {
         int dy = 206;
         if (in_rect(lx, y, 20, dy + 104, 260, 28) && disk_init() == 0) {
-            if (kngfs_active()) {
+            if (virufs_active()) {
                 if (in_rect(lx, y, 20, dy + 104, 150, 28))
-                    (void)kngfs_save();
+                    (void)virufs_save();
             } else if (!fmt_confirm)
                 fmt_confirm = 1;
             else {
                 fmt_confirm = 0;
-                (void)kngfs_format();
+                (void)virufs_format();
             }
             dirty = 1;
             return;
@@ -6445,7 +6445,7 @@ void gui_key(int c) {
 }
 
 void gui_storage_ready(void) {
-    (void)kngfs_mount();
+    (void)virufs_mount();
     fs_track = 1;
     {
         char kv[16];

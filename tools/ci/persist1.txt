@@ -2,7 +2,7 @@
 60|disco formatear si
 20|mkdir Guardado
 20|cd Guardado
-20|write nota.txt hola persistente desde kng
+20|write nota.txt hola persistente desde viru
 20|cd /
 60|guardar
 20|disco

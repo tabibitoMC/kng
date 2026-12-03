@@ -1,7 +1,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdarg.h>
-#include "kng.h"
+#include "viru.h"
 void gfx_set_bpp(int bpp);
 #include "kbd.h"
 #include "gui.h"
@@ -922,19 +922,19 @@ static void x_start(void) {
         if (!tm)
             tm = fs_mkdir(fs_root(), "tmp");
         if (tm) {
-            fs_create(tm, ".kng-sin-wm", "1\n", 2);
-            FsNode *o = fs_find(tm, ".kng-sin-gestor");
+            fs_create(tm, ".viru-sin-wm", "1\n", 2);
+            FsNode *o = fs_find(tm, ".viru-sin-gestor");
             if (o)
                 fs_remove(o);
         }
     }
     kprintf("pantalla: iniciando el servidor X (%s)...\n", geo);
     proc_exec(xvfb, n, a, 1);
-    if (find_program("kng-xinput", xin, sizeof xin)) {
-        char *b[2] = {"kng-xinput", 0};
+    if (find_program("viru-xinput", xin, sizeof xin)) {
+        char *b[2] = {"viru-xinput", 0};
         proc_exec(xin, 1, b, 1);
     } else
-        kprintf("pantalla: falta kng-xinput (teclado y raton no llegaran a los programas)\n");
+        kprintf("pantalla: falta viru-xinput (teclado y raton no llegaran a los programas)\n");
     x_up = 1;
 }
 
@@ -1007,7 +1007,7 @@ static void run(char *l) {
     if (streq(l, "help"))
         kprintf("help info mem heap uptime clear echo <txt> reboot halt | ejecutar <ruta> [&] programas procesos matar <pid> rastro [0-2] | red ping <host> dns <host> wget <url> | pantalla abrir <programa> actualizar instalar quitar buscar (ayuda-programas)\n");
     else if (streq(l, "info"))
-        kprintf("kng-kernel %s (%s, Multiboot)\nParte de Viru OS. Modo largo, IDT, heap, interfaz grafica, red. Sin procesos todavia.\n", KNG_VERSION, KNG_ARCH);
+        kprintf("viru-kernel %s (%s, Multiboot)\nParte de Viru OS. Modo largo, IDT, heap, interfaz grafica, red. Sin procesos todavia.\n", VIRU_VERSION, VIRU_ARCH);
     else if (streq(l, "mem")) {
         u64 zp, zb, zd, zz;
         kzram_stats(&zp, &zb, &zd, &zz);
@@ -1149,8 +1149,8 @@ static void fb_wc(uint32_t addr, uint32_t bytes) {
     __asm__ volatile("mov %0,%%cr3" ::"r"(cr3) : "memory");
 }
 void kreboot(void) {
-    if (kngfs_active())
-        (void)kngfs_save();
+    if (virufs_active())
+        (void)virufs_save();
     outb(0x64, 0xFE);
     for (;;)
         __asm__ volatile("hlt");
@@ -1275,8 +1275,8 @@ static void acpi_poweroff(void) {
 }
 void khalt(void) {
     kprintf("Apagando...\n");
-    if (kngfs_active())
-        (void)kngfs_save();
+    if (virufs_active())
+        (void)virufs_save();
     acpi_poweroff();
     outw(0x604, 0x2000);
     outw(0xB004, 0x2000);
@@ -1363,7 +1363,7 @@ void kmain64(uint32_t magic, struct mb_info *mi) {
         fb_h = mi->fb_h;
         fb_ok = 1;
     }
-    kprintf("== kng-kernel %s (%s) :: Viru OS ==\n", KNG_VERSION, KNG_ARCH);
+    kprintf("== viru-kernel %s (%s) :: Viru OS ==\n", VIRU_VERSION, VIRU_ARCH);
     if (magic != 0x2BADB002) {
         kprintf("Arranque no Multiboot (magic=0x%x). Detenido.\n", magic);
         for (;;)
@@ -1401,9 +1401,9 @@ void kmain64(uint32_t magic, struct mb_info *mi) {
     proc_set_idle(idle64);
     if (!fb_ok && (mi->flags & 8) && mi->mods_n)
         rootfs_load(mi->mods_n, mi->mods_addr);
-    kng_mmio_map = mmio_map;
+    viru_mmio_map = mmio_map;
     if (!fb_ok) {
-        int r = kngfs_mount();
+        int r = virufs_mount();
         fs_track = 1;
         if (r == 0)
             kprintf("[ok] datos guardados cargados desde el disco (%s)\n", disk_kind());
@@ -1425,7 +1425,7 @@ void kmain64(uint32_t magic, struct mb_info *mi) {
             gui_mode = 1;
             if ((mi->flags & 8) && mi->mods_n)
                 rootfs_load(mi->mods_n, mi->mods_addr);
-            kng_disk_image = disk_image_mod;
+            viru_disk_image = disk_image_mod;
             gui_storage_ready();
             if ((mi->flags & 4) && mi->cmdline && cmd_has((const char *)(uintptr_t)mi->cmdline, "instalador"))
                 gui_open_installer();
@@ -1459,7 +1459,7 @@ void kmain64(uint32_t magic, struct mb_info *mi) {
     kprintf("Escribe 'help'.\n");
     char line[128];
     int n = 0;
-    kprintf("kng> ");
+    kprintf("viru> ");
     for (;;) {
         int c = getc_nb();
         if (c < 0) {
@@ -1474,7 +1474,7 @@ void kmain64(uint32_t magic, struct mb_info *mi) {
             line[n] = 0;
             kshell_exec(line);
             n = 0;
-            kprintf("kng> ");
+            kprintf("viru> ");
         } else if (c == '\b') {
             if (n > 0) {
                 n--;

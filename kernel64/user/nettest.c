@@ -258,12 +258,12 @@ static void test_local(void) {
         CHECK(r == 2 && z[0] == 'z', "el descriptor recibido escribe en el pipe original");
     }
 
-    unlink("/tmp/kng-test.sock");
+    unlink("/tmp/viru-test.sock");
     int ls = socket(AF_UNIX, SOCK_STREAM, 0);
     struct sockaddr_un ua;
     memset(&ua, 0, sizeof ua);
     ua.sun_family = AF_UNIX;
-    strcpy(ua.sun_path, "/tmp/kng-test.sock");
+    strcpy(ua.sun_path, "/tmp/viru-test.sock");
     CHECK(bind(ls, (struct sockaddr *)&ua, sizeof ua) == 0 && listen(ls, 4) == 0, "AF_UNIX bind+listen");
     pid_t p = fork();
     if (p == 0) {
@@ -328,7 +328,7 @@ static void test_net(int tcp_port, int udp_port) {
         while ((n = read(s, buf + tot, sizeof buf - 1 - tot)) > 0)
             tot += (int)n;
         buf[tot] = 0;
-        CHECK(tot > 0 && strstr(buf, "KNG-HTTP-OK"), "TCP recibe la respuesta hasta el cierre (EOF)");
+        CHECK(tot > 0 && strstr(buf, "VIRU-HTTP-OK"), "TCP recibe la respuesta hasta el cierre (EOF)");
         close(s);
     }
 

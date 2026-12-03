@@ -1,14 +1,14 @@
-# Traspaso kng v24 (kernel 64 bits + Debian real + pantalla X)
+# Traspaso viru v24 (kernel 64 bits + Debian real + pantalla X)
 
-Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU (los logs se guardan en cada ejecucion). "SIN PROBAR" = el codigo existe pero nunca se vio funcionar.
+Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando viru en QEMU (los logs se guardan en cada ejecucion). "SIN PROBAR" = el codigo existe pero nunca se vio funcionar.
 
 ## Verificado en QEMU (CI)
 - Kernel 64 bits: mapa de 16 GB en identidad, heap en varias regiones de RAM, arranque con 6 GB y uso de memoria por encima de 4 GB (`probar-ram`).
 - Programas Linux sin modificar: sin libc, glibc estatica PIE/no-PIE, dinamicos (ld.so + libc), fork/exec/hilos/futex, pipes, senales, epoll/poll/select, sockets TCP/UDP, eventfd/timerfd, mmap (privado, compartido, de archivo), `/proc` y `/dev` basicos.
 - Archivos: mtime reales y `utimensat`, enlaces simbolicos, **enlaces duros reales** (st_nlink, mismo inodo, contenido compartido), `sendfile` y `copy_file_range`. `memtest` 70 pruebas.
 - Red: e1000, DNS (cola de 8 paquetes mientras llega ARP, FIONREAD), TCP; `nettest` 42/42.
-- **Debian 12 real** sobre kng: `apt` 2.6.1 y `dpkg` 1.21.23 funcionan de punta a punta. Comandos en espanol: `actualizar`, `instalar`, `quitar`, `mejorar`, `buscar`, `mostrar`, `paquetes`, `limpiar`, `ayuda-programas`.
-- **Servidor X real (Xvfb)** corriendo, con clientes X reales (`xlogo`, `xev`, `xwininfo`) y **entrada de teclado/raton**: `kng-xinput` lee `/dev/input/event0` y la entrega por XTEST; `xev` recibe MotionNotify, ButtonPress/Release y KeyPress/Release con la tecla correcta.
+- **Debian 12 real** sobre viru: `apt` 2.6.1 y `dpkg` 1.21.23 funcionan de punta a punta. Comandos en espanol: `actualizar`, `instalar`, `quitar`, `mejorar`, `buscar`, `mostrar`, `paquetes`, `limpiar`, `ayuda-programas`.
+- **Servidor X real (Xvfb)** corriendo, con clientes X reales (`xlogo`, `xev`, `xwininfo`) y **entrada de teclado/raton**: `viru-xinput` lee `/dev/input/event0` y la entrega por XTEST; `xev` recibe MotionNotify, ButtonPress/Release y KeyPress/Release con la tecla correcta.
 - **LibreOffice 7.4.7 real (Writer + Calc)**: se instala con apt y `soffice --headless --convert-to pdf` convierte un .txt a un PDF valido (`%PDF-1.6`).
 
 - **Modo grafico probado en CI** (ISO con GRUB, opcion de arranque `terminal`, `diag.yml` con `grafico=si`): `instalar brave` completo en 6 min 16 s con 8 GB. Causa del cuelgue de 30+ min que se veia en la VM: el bucle del escritorio dormia (`hlt`, un tic de 10 ms) tras cada bloqueo de proceso aunque hubiera procesos listos; con tuberias de 4 KB un binario de 335 MB generaba 80 000 bloqueos. Arreglado (no dormir si hay procesos listos; tuberias de 64 KB). `clone3` implementado (ya no sale el aviso 435).
@@ -23,9 +23,9 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
 - **Bug conocido (memoria)**: con 6 GB, si se ejecuta `probar-ram` (comando de diagnostico que reserva y marca TODA la RAM) y despues un programa dinamico, ese programa muere con 'excepcion 6' en `memcpy` de la libc (pagina de codigo distinta a la del archivo). Sin `probar-ram` todo pasa (memtest 77/77). Diagnostico en `.github/workflows/mem6.yml`. Descartado: modulos dentro del heap, red, tiempo, bloques de kmalloc sin poner a cero. Aparecio cuando la imagen del kernel crecio 82 KB.
 - **Navegador (Chromium/Brave/Chrome/Opera)**: ver "Estado del navegador" mas abajo.
 - LibreOffice con ventana (modo X) y Apache OpenOffice (la URL de SourceForge no esta verificada).
-- Chrome, Opera y OpenOffice: los repositorios responden, pero la instalacion completa de esos tres no se ha ejecutado aun en kng (Brave, Chromium y LibreOffice si).
+- Chrome, Opera y OpenOffice: los repositorios responden, pero la instalacion completa de esos tres no se ha ejecutado aun en viru (Brave, Chromium y LibreOffice si).
 - Ventana "Pantalla X" del escritorio grafico, ventana "Programas" y `abrir`: el CI solo arranca en modo texto, **nunca se vio en una VM con pantalla**.
-- Persistencia: lo instalado vive en RAM y se pierde al reiniciar (hace falta disco o cache en KNGFS).
+- Persistencia: lo instalado vive en RAM y se pierde al reiniciar (hace falta disco o cache en VIRUFS).
 - Permisos y propietarios de archivos son simulados (todo root, 0755).
 - fork sin copia-al-escribir (copia completa); `vfork` se emula como fork.
 - Sin inotify, signalfd ni pty (`/dev/ptmx`); `/proc/self/maps` truncado a 8 KB.
@@ -35,7 +35,7 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
 ## Como probar rapido
 - Pruebas automaticas: `.github/workflows/qemu.yml` (cada push).
 - Pruebas manuales en CI: workflow *diagnostico* con una lista de `tools/ci/*.txt` (`pantalla.txt`, `navegador.txt`, `oficina.txt`...). Disparo por API: `gh api -X POST repos/tabibitoMC/kng/actions/workflows/diag.yml/dispatches -f ref=main -f 'inputs[lista]=tools/ci/X.txt' -f 'inputs[ram]=6G'`.
-- ISO con Debian: workflow *construir-iso* (publica en Releases) o `KNG_DEBIAN=1 bash tools/build-iso.sh` en WSL. VM con 4 GB de RAM o mas, BIOS, red NAT e1000.
+- ISO con Debian: workflow *construir-iso* (publica en Releases) o `VIRU_DEBIAN=1 bash tools/build-iso.sh` en WSL. VM con 4 GB de RAM o mas, BIOS, red NAT e1000.
 - Depurar: `rastro 1` (llamadas fallidas), `procesos` o Ctrl+] (estado de cada proceso, sus descriptores y esperas).
 
 ## Sesion 13-nov-2026: pantalla X negra y navegadores
@@ -56,7 +56,7 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
 - Compilacion fijada a -march=x86-64 / i686 (gcc 15 de Ubuntu 26.04 generaba BMI2/AVX2). CI fijado en ubuntu-24.04 (diag.yml acepta `imagen`).
 
 ## 26-nov-2026: estilos visuales, animaciones, inicio de sesion, programas de Debian
-- **3 estilos** (Ajustes > Pantalla > Estilo visual; se guarda `tema=` en /Sistema/kng.cfg, tambien `acento=` y `fondo=`):
+- **3 estilos** (Ajustes > Pantalla > Estilo visual; se guarda `tema=` en /Sistema/viru.cfg, tambien `acento=` y `fondo=`):
   Frutiger Aero (vidrio azul con brillo, cielo con burbujas, por defecto), Windows 11 (barra de tareas abajo, sin barra
   superior, botones rectangulares, fondo "flor"), Mac (semaforos a la izquierda, barra de menus, dock con lupa, ondas).
   Codigo en `kernel/gui_estilo.inc` (incluido por gui.c). `BARH` ahora es variable (0 en Windows 11).
@@ -75,32 +75,32 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
 - Simulador: `python3 tools/dev/hostgui.py` prueba temas, minimizar, tamano, cuenta/bloqueo y .desktop (TEMAS/SESION/DEBIAN OK).
 
 ## 26-nov-2026 (2): programas de Linux en ventanas propias + Aero mejorado
-- Ya no hay "Pantalla X" con matchbox: Xvfb mide lo mismo que la pantalla y kng hace de gestor de ventanas.
-  `kng-xinput` (kernel64/user) ahora tambien lista las ventanas X visibles cada 150 ms en `/tmp/.kng-xwin`
-  (`id x y w h emergente titulo`), guarda el icono `_NET_WM_ICON` en `/tmp/.kng-xicon-<id>` y obedece ordenes del
+- Ya no hay "Pantalla X" con matchbox: Xvfb mide lo mismo que la pantalla y viru hace de gestor de ventanas.
+  `viru-xinput` (kernel64/user) ahora tambien lista las ventanas X visibles cada 150 ms en `/tmp/.viru-xwin`
+  (`id x y w h emergente titulo`), guarda el icono `_NET_WM_ICON` en `/tmp/.viru-xicon-<id>` y obedece ordenes del
   escritorio por /dev/input/event0 (tipo 0x31 parametros, 0x30: 1 mover/tamano, 2 al frente+foco, 3 cerrar, 4 matar).
-- `kernel/gui_xwin.inc`: cada ventana X es una ventana de kng (A_XWIN) con su marco, en el dock (icono real), minimizable
+- `kernel/gui_xwin.inc`: cada ventana X es una ventana de viru (A_XWIN) con su marco, en el dock (icono real), minimizable
   (se manda fuera de la pantalla X), maximizable y con tamano por bordes. Los menus/listas (override-redirect) se pintan
   sin marco y encima. El clic en una ventana X la trae al frente antes de entregarlo. `pantalla ver` muestra todo X.
-- `/tmp/.kng-sin-wm` (lo crea el kernel) hace que abrir-x no arranque matchbox.
+- `/tmp/.viru-sin-wm` (lo crea el kernel) hace que abrir-x no arranque matchbox.
 - Aero: marco grueso de vidrio, resplandor del titulo, botones de gel, menus y widgets de vidrio, reloj de aguja,
   orbe de inicio, reflejo de los iconos en la repisa del dock, burbujas tornasoladas, aurora y destellos.
-- Probado: kng-xinput contra Xvfb real (lista, icono, mover, foco, clic, tecla, cerrar); simulador VENTANAS LINUX OK.
-- (3) kng-xinput es ademas un gestor de ventanas minimo (SubstructureRedirect en la raiz, _NET_SUPPORTED, ventana de
-  comprobacion "kng"): cumple MapRequest/ConfigureRequest y pasa al escritorio por `/tmp/.kng-xreq` las peticiones de
+- Probado: viru-xinput contra Xvfb real (lista, icono, mover, foco, clic, tecla, cerrar); simulador VENTANAS LINUX OK.
+- (3) viru-xinput es ademas un gestor de ventanas minimo (SubstructureRedirect en la raiz, _NET_SUPPORTED, ventana de
+  comprobacion "viru"): cumple MapRequest/ConfigureRequest y pasa al escritorio por `/tmp/.viru-xreq` las peticiones de
   _NET_WM_MOVERESIZE, _NET_WM_STATE (maximizar), WM_CHANGE_STATE (minimizar) y _NET_ACTIVE_WINDOW. Las ventanas con
-  _MOTIF_WM_HINTS sin decoraciones (Chromium, Brave, Chrome, GTK con barra propia) salen SIN la barra de kng: se ven
+  _MOTIF_WM_HINTS sin decoraciones (Chromium, Brave, Chrome, GTK con barra propia) salen SIN la barra de viru: se ven
   como en Windows, con sus pestanas y botones, y esos botones funcionan. Orden 5 = poner/quitar maximizada en _NET_WM_STATE.
 - Aviso "Abriendo <programa>..." con ruedita hasta que aparece su ventana (o 2 minutos).
 - (4) Apps por estilo: Tema tiene `panel` y `claro` (Aero = apps claras tipo Windows 7; C_PANEL, C_OK, C_WARN; colores
   del HTML por estilo). Archivos con columna "Lugares" (FMS) y seleccion por estilo (`sel_row`). Ajustes con menu
   lateral de 8 secciones (SET_ORD): General, Pantalla, Escritorio (widgets, iconos, animaciones, transparencias, lupa),
   Red (estado, volver a conectar, probar), Almacenamiento, Cuenta, Accesibilidad (cursor grande, reducir movimiento,
-  24 h, menos transparencia), Sistema (+ buscar actualizaciones). Se guardan en kng.cfg (anim, transp, lupa, widgets,
+  24 h, menos transparencia), Sistema (+ buscar actualizaciones). Se guardan en viru.cfg (anim, transp, lupa, widgets,
   iconos, cursor). Menu de apagado en la barra; apagado ACPI real (kernel64).
 - (5) Iconos del dock por estilo, de colecciones libres (tools/iconos/CREDITOS.md): Aero = Oxygen (LGPL-3), Windows 11 =
   Fluent Emoji 3D (MIT), Mac = WhiteSur (GPL-3) + Fluent Emoji en cuadro redondeado. `gen_iconos.py` -> kernel/iconos_temas.h
-  (deflate); gui.c los descomprime con `kng_inflate` (zip.c) al cambiar de estilo. `wins` ahora se reserva con kmalloc
+  (deflate); gui.c los descomprime con `viru_inflate` (zip.c) al cambiar de estilo. `wins` ahora se reserva con kmalloc
   (el kernel64 debe terminar antes de 4 MB).
 
 ## (6) Posicion de la barra e idiomas
@@ -127,7 +127,7 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
 ## (9) Resolucion en PC reales
 - GRUB (tools/build-iso.sh, lo mismo queda en el disco instalado): enciende la consola grafica (gfxterm) con la resolucion del monitor
   (UEFI: la mayor de la lista del firmware; BIOS: gfxmode=auto = EDID) y arranca con gfxpayload=keep. Antes en UEFI quedaba la del
-  firmware (a menudo 1024x768 estirado). El submenu "Resolucion de pantalla" sigue funcionando (kng_res) y suma 2560x1440 y 3840x2160.
+  firmware (a menudo 1024x768 estirado). El submenu "Resolucion de pantalla" sigue funcionando (viru_res) y suma 2560x1440 y 3840x2160.
 - gfx.c: escala 2x automatica desde 2400x1350 (2K/4K): gw/gh = tamano logico, gfx_present_rect duplica cada pixel. Ajustes > Pantalla >
   "Escala de la interfaz" (Automatica / 100% / 200%, cfg escala). screen_fit() reacomoda ventanas e iconos tras cambiar resolucion o escala.
 
@@ -152,7 +152,7 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
 - tools/dev/bench.c: mide el escritorio a 1920x1080 (gcc -O2 -w tools/dev/bench.c -o /tmp/bench).
 
 ## (12) Capa de Windows (Wine) - EN CURSO
-- `instalar wine` (wine, wine64, wine64-preloader; arregla_wine hace los enlaces que el postinst de Debian no logra crear en kng).
+- `instalar wine` (wine, wine64, wine64-preloader; arregla_wine hace los enlaces que el postinst de Debian no logra crear en viru).
 - `windows prog.exe` (tools/rootfs-es/usr/local/bin/windows); doble clic en .exe/.msi/.bat (windows_open en gui_extra.inc);
   "Windows (C:)" en Archivos; "Windows (Wine)" en Programas; programas instalados por Wine en el menu Inicio.
 - Kernel: ARCH_SET_GS/GET_GS por hilo; mmap respeta direcciones sugeridas libres (<1 TB) y MAP_FIXED_NOREPLACE;

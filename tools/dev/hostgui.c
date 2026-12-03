@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
-#include "../../kernel/kng.h"
+#include "../../kernel/viru.h"
 void *kmalloc(size_t n) {
     return malloc(n);
 }
@@ -29,7 +29,7 @@ void kprintf(const char *f, ...) {
 }
 void kshell_exec(char *l) {
     if (!strcmp(l, "info"))
-        out("kng-kernel 0.5 (i386, Multiboot)\nParte de Virú OS.\n");
+        out("viru-kernel 0.5 (i386, Multiboot)\nParte de Virú OS.\n");
     else if (!strcmp(l, "uptime"))
         out("12.3 s\n");
     else {
@@ -77,7 +77,7 @@ int http_get(const char *url) {
     k_strcpy(fk_url, url, sizeof fk_url);
     fk_err[0] = 0;
     if (k_startswith(url, "https://")) {
-        k_strcpy(fk_err, "HTTPS no esta soportado todavia (kng no tiene TLS). Usa una direccion http://", sizeof fk_err);
+        k_strcpy(fk_err, "HTTPS no esta soportado todavia (viru no tiene TLS). Usa una direccion http://", sizeof fk_err);
         return -1;
     }
     fk_state = 0;
@@ -263,7 +263,7 @@ int main(void) {
     shot("02c_archivos_documentos");
     closeall();
     dock(3);
-    typestr("help\\ls /\\cd /Documentos\\ls\\cat notas.txt\\write hola.txt Hola desde kng\\cat hola.txt\\info\\");
+    typestr("help\\ls /\\cd /Documentos\\ls\\cat notas.txt\\write hola.txt Hola desde viru\\cat hola.txt\\info\\");
     shot("03_terminal");
     closeall();
     dock(1);
@@ -389,12 +389,12 @@ int main(void) {
     {
         Win *b = &wins[win_top()];
         click(b->x + 200, b->y + TB + 18);
-        typestr("kng\\");
+        typestr("viru\\");
     }
-    shot("09b_buscar_kng");
+    shot("09b_buscar_viru");
     {
         Win *b = &wins[win_top()];
-        if (strcmp(b->url, "http://10.0.2.2:8080/search?q=kng")) {
+        if (strcmp(b->url, "http://10.0.2.2:8080/search?q=viru")) {
             puts(b->url);
             puts("FALLO buscador web url");
             return 1;
@@ -411,14 +411,14 @@ int main(void) {
         }
     }
     {
-        FsNode *cf = fs_resolve(fs_root(), "/Sistema/kng.cfg");
+        FsNode *cf = fs_resolve(fs_root(), "/Sistema/viru.cfg");
         fs_write(cf, "idioma=es\n", 10);
     }
     {
         Win *b = &wins[win_top()];
         click(b->x + 200, b->y + TB + 18);
-        typestr("kng\\");
-        if (!strstr(b->url, "kng://buscar?q=kng")) {
+        typestr("viru\\");
+        if (!strstr(b->url, "viru://buscar?q=viru")) {
             puts(b->url);
             puts("FALLO buscador local");
             return 1;
@@ -433,7 +433,7 @@ int main(void) {
     closeall();
 
     dock(4);
-    typestr("Hola desde Notas\nSegunda linea escrita con el teclado de kng.");
+    typestr("Hola desde Notas\nSegunda linea escrita con el teclado de viru.");
     {
         Win *n = &wins[win_top()];
         click(n->x + 1 + 86 + 20, n->y + TB + 16);
@@ -495,7 +495,7 @@ int main(void) {
     typestr("disco\\disco formatear si\\cd /Documentos\\write a.txt hola disco\\cp a.txt b.txt\\mv b.txt /Escritorio\\ren a.txt z.txt\\mkdir sub\\cp /Sistema sub\\df\\");
     shot("17_disco_terminal");
     T += 1000;
-    kngfs_tick();
+    virufs_tick();
     if (!fs_resolve(fs_root(), "/Escritorio/b.txt") || !fs_resolve(fs_root(), "/Documentos/z.txt") || fs_resolve(fs_root(), "/Documentos/a.txt") || !fs_resolve(fs_root(), "/Documentos/sub/Sistema/version.txt")) {
         puts("FALLO cp/mv/ren");
         return 1;
@@ -505,7 +505,7 @@ int main(void) {
         FsNode *z = fs_resolve(fs_root(), "/Documentos/z.txt");
         fs_write(z, "CAMBIADO", 8);
         fs_remove(fs_resolve(fs_root(), "/Escritorio/b.txt"));
-        if (kngfs_save()) {
+        if (virufs_save()) {
             puts("FALLO guardar");
             return 1;
         }
@@ -515,7 +515,7 @@ int main(void) {
         fs_create(fs_root(), "temporal.txt", "x", 1);
     }
     mounted = 0;
-    if (kngfs_mount()) {
+    if (virufs_mount()) {
         puts("FALLO montar");
         return 1;
     }
@@ -600,7 +600,7 @@ int main(void) {
             return 1;
         }
         {
-            FsNode *cf = fs_resolve(fs_root(), "/Sistema/kng.cfg");
+            FsNode *cf = fs_resolve(fs_root(), "/Sistema/viru.cfg");
             if (!cf || !strstr(cf->data, "teclado=latam") || !strstr(cf->data, "idioma=")) {
                 puts("FALLO cfg teclado");
                 return 1;
@@ -1259,8 +1259,8 @@ int main(void) {
             tm = fs_mkdir(r, "tmp");
         FsNode *fbn = fs_create(d, "Xvfb_screen0", (char *)x, sz);
 
-        const char *l1 = "kngx 1\n400001 0 0 500 320 0 Editor de imagenes GIMP\n";
-        fs_create(tm, ".kng-xwin", l1, (int)strlen(l1));
+        const char *l1 = "virux 1\n400001 0 0 500 320 0 Editor de imagenes GIMP\n";
+        fs_create(tm, ".viru-xwin", l1, (int)strlen(l1));
         nkev = 0;
         T += 10;
         gui_frame();
@@ -1292,8 +1292,8 @@ int main(void) {
             for (int xx = cx + 10; xx < cx + 150; xx++)
                 px[yy * W + xx] = 0xffffff;
         char l2[200];
-        snprintf(l2, sizeof l2, "kngx 1\n400001 %d %d 500 320 0 Editor de imagenes GIMP\n400002 %d %d 140 100 1 \n", cx, cy, cx + 10, cy + 30);
-        fs_create(tm, ".kng-xwin", l2, (int)strlen(l2));
+        snprintf(l2, sizeof l2, "virux 1\n400001 %d %d 500 320 0 Editor de imagenes GIMP\n400002 %d %d 140 100 1 \n", cx, cy, cx + 10, cy + 30);
+        fs_create(tm, ".viru-xwin", l2, (int)strlen(l2));
         T += 10;
         gui_frame();
         T += 30;
@@ -1350,7 +1350,7 @@ int main(void) {
         }
         shot("61_linux_movida");
 
-        fs_create(tm, ".kng-xwin", "kngx 1\n", 7);
+        fs_create(tm, ".viru-xwin", "virux 1\n", 7);
         T += 10;
         gui_frame();
         T += 30;
@@ -1369,8 +1369,8 @@ int main(void) {
         launch_set("Brave");
         T += 20;
         shot("62_abriendo_brave");
-        const char *l1 = "kngx 1\n500001 0 0 800 520 2 Brave\n";
-        fs_create(tm, ".kng-xwin", l1, (int)strlen(l1));
+        const char *l1 = "virux 1\n500001 0 0 800 520 2 Brave\n";
+        fs_create(tm, ".viru-xwin", l1, (int)strlen(l1));
         nkev = 0;
         T += 10;
         gui_frame();
@@ -1390,7 +1390,7 @@ int main(void) {
         T += 30;
         gui_frame();
         shot("63_brave_sin_marco");
-        fs_create(tm, ".kng-xreq", "1 x 500001 2\n", 13);
+        fs_create(tm, ".viru-xreq", "1 x 500001 2\n", 13);
         T += 3;
         gui_frame();
         if (!bw->maxed) {
@@ -1407,21 +1407,21 @@ int main(void) {
                 return 1;
             }
         }
-        fs_create(tm, ".kng-xreq", "1 x 500001 2\n2 x 500001 2\n", 26);
+        fs_create(tm, ".viru-xreq", "1 x 500001 2\n2 x 500001 2\n", 26);
         T += 3;
         gui_frame();
         if (bw->maxed) {
             puts("FALLO restaurar pedido");
             return 1;
         }
-        fs_create(tm, ".kng-xreq", "1 x 500001 2\n2 x 500001 2\n3 i 500001 0\n", 39);
+        fs_create(tm, ".viru-xreq", "1 x 500001 2\n2 x 500001 2\n3 i 500001 0\n", 39);
         T += 3;
         gui_frame();
         if (!bw->minim) {
             puts("FALLO minimizar pedido");
             return 1;
         }
-        fs_create(tm, ".kng-xreq", "2 x 500001 2\n3 i 500001 0\n4 a 500001 0\n", 39);
+        fs_create(tm, ".viru-xreq", "2 x 500001 2\n3 i 500001 0\n4 a 500001 0\n", 39);
         T += 3;
         gui_frame();
         if (bw->minim) {
@@ -1435,7 +1435,7 @@ int main(void) {
         gui_frame();
         gui_mouse_abs(bw->x + 300, bw->y + 15, 1);
         gui_frame();
-        fs_create(tm, ".kng-xreq", "3 i 500001 0\n4 a 500001 0\n5 m 500001 8\n", 39);
+        fs_create(tm, ".viru-xreq", "3 i 500001 0\n4 a 500001 0\n5 m 500001 8\n", 39);
         T += 3;
         gui_frame();
         gui_mouse_abs(ox + 300 + 70, oy + 15 + 40, 1);
@@ -1452,7 +1452,7 @@ int main(void) {
         T += 40;
         gui_frame();
         shot("64_brave_movida");
-        fs_create(tm, ".kng-xwin", "kngx 1\n", 7);
+        fs_create(tm, ".viru-xwin", "virux 1\n", 7);
         T += 10;
         gui_frame();
         T += 30;

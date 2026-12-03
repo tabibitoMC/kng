@@ -8,7 +8,7 @@ ESTILOS=['aero','windows11','mac']
 APPS=['navegador','archivos','terminal','notas','calculadora','snake','ajustes','monitor','programas']   # dock 1..9
 S=64
 out=['/* Generado por tools/iconos/gen_iconos.py: iconos del dock por estilo (64x64, 0xAARRGGBB premultiplicado,',
-     ' * comprimidos con deflate; gui.c los descomprime con kng_inflate al elegir el estilo). No editar. */',
+     ' * comprimidos con deflate; gui.c los descomprime con viru_inflate al elegir el estilo). No editar. */',
      '#define ICO_S %d' % S]
 tabla=[]
 for si,st in enumerate(ESTILOS):

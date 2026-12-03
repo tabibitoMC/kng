@@ -23,8 +23,8 @@ jobs:
         run: |
           [ -f build/debian.cpio.gz ] || bash tools/mkdebian.sh
           zcat build/debian.cpio.gz > debian.cpio
-          python3 tools/mkrootfs.py --debian kng-extra.cpio 2>/dev/null
-          QMON=/tmp/qmon.sock KELF=kernel64/kng-kernel64-text.elf python3 tools/ci_drive.py tools/ci/sonido.txt sonido.log -- qemu-system-x86_64 -monitor unix:/tmp/qmon.sock,server,nowait -kernel kernel64/kng-kernel64-text.elf -initrd debian.cpio,kng-extra.cpio -display none -serial stdio -m 2G -audiodev wav,id=snd0,path=sonido.wav -device intel-hda -device hda-output,audiodev=snd0 || true
+          python3 tools/mkrootfs.py --debian viru-extra.cpio 2>/dev/null
+          QMON=/tmp/qmon.sock KELF=kernel64/viru-kernel64-text.elf python3 tools/ci_drive.py tools/ci/sonido.txt sonido.log -- qemu-system-x86_64 -monitor unix:/tmp/qmon.sock,server,nowait -kernel kernel64/viru-kernel64-text.elf -initrd debian.cpio,viru-extra.cpio -display none -serial stdio -m 2G -audiodev wav,id=snd0,path=sonido.wav -device intel-hda -device hda-output,audiodev=snd0 || true
           echo "=== registro ==="; cat sonido.log
           echo "=== wav ==="; python3 tools/ci/wavinfo.py sonido.wav || true
       - uses: actions/upload-artifact@v4

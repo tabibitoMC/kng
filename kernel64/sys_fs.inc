@@ -196,9 +196,9 @@ static FsNode *procfd_refresh(void) {
             else if (f->type == 3 || f->type == 4)
                 k_strcpy(tg, "pipe:[1]", sizeof tg);
             else if (f->type == 12)
-                k_strcpy(tg, "/memfd:kng (deleted)", sizeof tg);
+                k_strcpy(tg, "/memfd:viru (deleted)", sizeof tg);
             else
-                k_strcpy(tg, "anon_inode:[kng]", sizeof tg);
+                k_strcpy(tg, "anon_inode:[viru]", sizeof tg);
             FsNode *l = fs_symlink(d, nm, tg);
             if (l)
                 l->sys = 1;
@@ -769,7 +769,7 @@ static u64 sys_readlinkat(long dirfd, u64 path_va, u64 buf, u64 size) {
     char tgt[300];
     tgt[0] = 0;
     if (!k_strcmp(full, "/proc/self/exe"))
-        k_strcpy(tgt, CP->exe[0] ? CP->exe : "/bin/kng-app", sizeof tgt);
+        k_strcpy(tgt, CP->exe[0] ? CP->exe : "/bin/viru-app", sizeof tgt);
     else if (!k_strcmp(full, "/proc/self/cwd"))
         k_strcpy(tgt, CP->cwd, sizeof tgt);
     else if (k_startswith(full, "/proc/self/fd/")) {
@@ -789,9 +789,9 @@ static u64 sys_readlinkat(long dirfd, u64 path_va, u64 buf, u64 size) {
         else if (f->type == 3 || f->type == 4)
             k_strcpy(tgt, "pipe:[1]", sizeof tgt);
         else if (f->type == 12)
-            k_strcpy(tgt, "/memfd:kng (deleted)", sizeof tgt);
+            k_strcpy(tgt, "/memfd:viru (deleted)", sizeof tgt);
         else
-            k_strcpy(tgt, "anon_inode:[kng]", sizeof tgt);
+            k_strcpy(tgt, "anon_inode:[viru]", sizeof tgt);
     } else {
         int err = ENOENT;
         FsNode *n = fs_resolve_nf(fs_root(), full);

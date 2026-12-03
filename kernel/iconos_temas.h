@@ -1,5 +1,5 @@
 /* Generado por tools/iconos/gen_iconos.py: iconos del dock por estilo (64x64, 0xAARRGGBB premultiplicado,
- * comprimidos con deflate; gui.c los descomprime con kng_inflate al elegir el estilo). No editar. */
+ * comprimidos con deflate; gui.c los descomprime con viru_inflate al elegir el estilo). No editar. */
 #define ICO_S 64
 static const uint8_t ICO_Z0[52757]={
  236,93,5,92,85,201,219,54,119,117,243,191,229,174,235,90,136,180,221,157,152,216,136,173,107,119,238,234,154,216,216,138,

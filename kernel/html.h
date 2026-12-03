@@ -1,6 +1,6 @@
 #ifndef HTML_H
 #define HTML_H
-#include "kng.h"
+#include "viru.h"
 #define HTML_MAXLINKS 400
 typedef struct {
     int x, y, w, h, href;

@@ -1,4 +1,4 @@
-#include "kng.h"
+#include "viru.h"
 #include "imagen.h"
 #include "zip.h"
 
@@ -82,7 +82,7 @@ static uint32_t *png_decode(const uint8_t *d, int n, int *ow, int *oh, uint32_t 
         kfree(z);
         return 0;
     }
-    int got = kng_inflate(z + 2, zl - 2, raw, rawn);
+    int got = viru_inflate(z + 2, zl - 2, raw, rawn);
     kfree(z);
     if (got < rawn) {
         kfree(raw);

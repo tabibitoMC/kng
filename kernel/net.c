@@ -1410,7 +1410,7 @@ static void http_begin_request(void) {
         portstr(pb, hj.port);
         scat(r, sizeof r, pb);
     }
-    scat(r, sizeof r, "\r\nUser-Agent: ViruOS/0.6 (kng)\r\nAccept: text/html, text/plain;q=0.9, */*;q=0.1\r\nConnection: close\r\n\r\n");
+    scat(r, sizeof r, "\r\nUser-Agent: ViruOS/0.6 (viru)\r\nAccept: text/html, text/plain;q=0.9, */*;q=0.1\r\nConnection: close\r\n\r\n");
     reqlen = k_strlen(r);
     memcpy(req, r, (size_t)reqlen);
 }
@@ -1420,7 +1420,7 @@ static int http_start(const char *url) {
     u16 port;
     int r = url_split(url, host, sizeof host, &port, path, sizeof path);
     if (r == -1) {
-        k_strcpy(hj.err, "HTTPS no esta soportado todavia (kng no tiene TLS). Usa una direccion http://", sizeof hj.err);
+        k_strcpy(hj.err, "HTTPS no esta soportado todavia (viru no tiene TLS). Usa una direccion http://", sizeof hj.err);
         if (net_st == 0 && pci_seen[0])
             scat(hj.err, sizeof hj.err, pci_seen);
         hj.st = 4;

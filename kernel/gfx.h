@@ -1,6 +1,6 @@
 #ifndef GFX_H
 #define GFX_H
-#include "kng.h"
+#include "viru.h"
 extern int gw, gh;
 extern uint32_t *bb;
 int gfx_init(uint32_t *front, int w, int h, int pitch_bytes);

@@ -113,7 +113,7 @@ static int evn;
 static size_t read_packet(void) {
     uint8_t h[32];
     if (rd_all(xs, h, 32)) {
-        fprintf(stderr, "kng-xinput: se cerro la conexion con X\n");
+        fprintf(stderr, "viru-xinput: se cerro la conexion con X\n");
         exit(1);
     }
     {
@@ -221,7 +221,7 @@ typedef struct {
 } XV;
 static XV vs[MAXV];
 static int nv;
-static const char *list_path = "/tmp/.kng-xwin";
+static const char *list_path = "/tmp/.viru-xwin";
 static char last_out[MAXV * 140];
 static long now_ms(void) {
     struct timespec t;
@@ -272,7 +272,7 @@ static void get_icon(XV *v) {
         return;
     uint32_t w = le32(d + best * 4), h = le32(d + best * 4 + 4);
     char p[96];
-    snprintf(p, sizeof p, "/tmp/.kng-xicon-%x", v->id);
+    snprintf(p, sizeof p, "/tmp/.viru-xicon-%x", v->id);
     char t[100];
     snprintf(t, sizeof t, "%s.tmp", p);
     int fd = open(t, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -292,7 +292,7 @@ static int wm_on;
 static void wm_stop(void);
 static void scan(void) {
     nscan++;
-    if (wm_on && access("/tmp/.kng-sin-gestor", F_OK) == 0)
+    if (wm_on && access("/tmp/.viru-sin-gestor", F_OK) == 0)
         wm_stop();
     uint8_t q[8];
     q[0] = 15;
@@ -389,7 +389,7 @@ static void scan(void) {
         order[no++] = k;
     }
     static char out[sizeof last_out];
-    int o = snprintf(out, sizeof out, "kngx 1\n");
+    int o = snprintf(out, sizeof out, "virux 1\n");
     for (int k = 0; k < no && o < (int)sizeof out - 200; k++) {
         XV *v = &vs[order[k]];
         if (v->ovr == 9)
@@ -412,7 +412,7 @@ static void scan(void) {
     for (int i = 0; i < nv;) {
         if (!vs[i].seen) {
             char p[64];
-            snprintf(p, sizeof p, "/tmp/.kng-xicon-%x", vs[i].id);
+            snprintf(p, sizeof p, "/tmp/.viru-xicon-%x", vs[i].id);
             unlink(p);
             vs[i] = vs[--nv];
         } else
@@ -530,7 +530,7 @@ static void setprop8(uint32_t w, uint32_t prop, uint32_t type, const char *s8) {
     memcpy(q + 24, s8, n);
     req(q, 24 + pn);
 }
-static const char *req_path = "/tmp/.kng-xreq";
+static const char *req_path = "/tmp/.viru-xreq";
 static char reqs[16][48];
 static int nreq;
 static unsigned reqn;
@@ -571,7 +571,7 @@ static void wm_stop(void) {
     put32(d + 8, A_SUPPORTED);
     req(d, 12);
     wm_on = 0;
-    printf("kng-xinput: gestor de ventanas apagado\n");
+    printf("viru-xinput: gestor de ventanas apagado\n");
     fflush(stdout);
 }
 static void wm_start(void) {
@@ -592,7 +592,7 @@ static void wm_start(void) {
     for (;;) {
         (void)read_packet();
         if (le16(rb + 2) == s1 && rb[0] == 0) {
-            fprintf(stderr, "kng-xinput: ya hay otro gestor de ventanas\n");
+            fprintf(stderr, "viru-xinput: ya hay otro gestor de ventanas\n");
             return;
         }
         if (le16(rb + 2) == seq && rb[0] == 1)
@@ -619,10 +619,10 @@ static void wm_start(void) {
     req(c, 32);
     setprop32(root_win, A_CHECK, 33, &chk, 1);
     setprop32(chk, A_CHECK, 33, &chk, 1);
-    setprop8(chk, A_NAME, A_UTF8, "kng");
+    setprop8(chk, A_NAME, A_UTF8, "viru");
     uint32_t sup[16] = {A_SUPPORTED, A_CHECK, A_NAME, A_STATE, A_MAXV, A_MAXH, A_FULL, A_HIDDEN, A_MOVERESIZE, A_ACTIVE, A_CLOSE, A_FRAME, A_REQFRAME, A_ICON};
     setprop32(root_win, A_SUPPORTED, 4, sup, 14);
-    printf("kng-xinput: gestor de ventanas activo\n");
+    printf("viru-xinput: gestor de ventanas activo\n");
     fflush(stdout);
 }
 static void wm_events(void) {
@@ -694,9 +694,9 @@ static void wm_events(void) {
 
 int main(int argc, char **argv) {
     int disp = argc > 1 ? atoi(argv[1]) : 0;
-    const char *dev = getenv("KNG_XDEV") ? getenv("KNG_XDEV") : "/dev/input/event0";
-    if (getenv("KNG_XLIST"))
-        list_path = getenv("KNG_XLIST");
+    const char *dev = getenv("VIRU_XDEV") ? getenv("VIRU_XDEV") : "/dev/input/event0";
+    if (getenv("VIRU_XLIST"))
+        list_path = getenv("VIRU_XLIST");
     for (int i = 0; i < 200; i++) {
         xs = xconnect(disp);
         if (xs >= 0)
@@ -704,12 +704,12 @@ int main(int argc, char **argv) {
         usleep(100000);
     }
     if (xs < 0) {
-        fprintf(stderr, "kng-xinput: no se pudo conectar al servidor X :%d\n", disp);
+        fprintf(stderr, "viru-xinput: no se pudo conectar al servidor X :%d\n", disp);
         return 1;
     }
     xop = xtest_opcode();
     if (xop < 0) {
-        fprintf(stderr, "kng-xinput: el servidor X no tiene XTEST\n");
+        fprintf(stderr, "viru-xinput: el servidor X no tiene XTEST\n");
         return 1;
     }
     A_NAME = atom("_NET_WM_NAME");
@@ -736,16 +736,16 @@ int main(int argc, char **argv) {
     A_SUPPORTED = atom("_NET_SUPPORTED");
     A_CHECK = atom("_NET_SUPPORTING_WM_CHECK");
     A_WMSTATE = atom("WM_STATE");
-    if (getenv("KNG_XREQ"))
-        req_path = getenv("KNG_XREQ");
-    if (!getenv("KNG_SIN_GESTOR"))
+    if (getenv("VIRU_XREQ"))
+        req_path = getenv("VIRU_XREQ");
+    if (!getenv("VIRU_SIN_GESTOR"))
         wm_start();
     int fd = open(dev, O_RDONLY);
     if (fd < 0) {
-        perror("kng-xinput: dispositivo de entrada");
+        perror("viru-xinput: dispositivo de entrada");
         return 1;
     }
-    printf("kng-xinput: listo (X :%d, XTEST %d, raiz %x)\n", disp, xop, root_win);
+    printf("viru-xinput: listo (X :%d, XTEST %d, raiz %x)\n", disp, xop, root_win);
     fflush(stdout);
     int ax = 0, ay = 0;
     long next = now_ms();

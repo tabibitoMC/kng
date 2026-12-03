@@ -3,7 +3,7 @@
 #include <string.h>
 #include <time.h>
 int main(int argc, char **argv) {
-    printf("hola desde glibc estatica (static-pie) sobre kng, argc=%d\n", argc);
+    printf("hola desde glibc estatica (static-pie) sobre viru, argc=%d\n", argc);
     for (int i = 0; i < argc; i++)
         printf("  argv[%d]=%s\n", i, argv[i]);
     char *p = malloc(1 << 20);
