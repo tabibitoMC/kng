@@ -348,8 +348,13 @@ static int build_stack(Proc *pr,u64 *sp_out,int argc,char **argv,int envc,char *
     if(vma_add(pr,STACK_TOP-STACK_SIZE,STACK_TOP,3,1,0,0,0)) return -1;            /* pila: 8 MB, las paginas se crean al usarlas */
     u64 sp=STACK_TOP-64, argv_va[MAXARG], env_va[MAXARG], l;
     l=(u64)k_strlen(execfn)+1; sp-=l; if(ucopy_to(pr,sp,execfn,l)) return -1; u64 execfn_va=sp;
-    for(int i=0;i<argc;i++){ l=(u64)k_strlen(argv[i])+1; sp-=l; if(ucopy_to(pr,sp,argv[i],l)) return -1; argv_va[i]=sp; }
-    for(int i=0;i<envc;i++){ l=(u64)k_strlen(envp[i])+1; sp-=l; if(ucopy_to(pr,sp,envp[i],l)) return -1; env_va[i]=sp; }
+    {   /* textos en el mismo orden que Linux: argv[0] en la direccion mas baja, luego los demas y despues el entorno
+           (el preloader de Wine calcula argv[1]-argv[0] y espera que sea positivo) */
+        u64 tot=0; for(int i=0;i<argc;i++) tot+=(u64)k_strlen(argv[i])+1; for(int i=0;i<envc;i++) tot+=(u64)k_strlen(envp[i])+1;
+        sp-=tot; u64 q=sp;
+        for(int i=0;i<argc;i++){ l=(u64)k_strlen(argv[i])+1; if(ucopy_to(pr,q,argv[i],l)) return -1; argv_va[i]=q; q+=l; }
+        for(int i=0;i<envc;i++){ l=(u64)k_strlen(envp[i])+1; if(ucopy_to(pr,q,envp[i],l)) return -1; env_va[i]=q; q+=l; }
+    }
     sp-=8; if(ucopy_to(pr,sp,"x86_64",7)) return -1; u64 plat_va=sp;
     static u64 rng_s=88172645463325252ull;
     u8 rnd[16]; for(int i=0;i<16;i++){ rng_s^=rng_s<<13; rng_s^=rng_s>>7; rng_s^=rng_s<<17; rnd[i]=(u8)rng_s; }
