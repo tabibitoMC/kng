@@ -49,7 +49,7 @@ for p in "$@"; do
     openoffice)
       lista="$lista $pantalla_base"; OO=1 ;;
     wine|windows)                                # capa de Windows: programas .exe de 64 bits (Wine)
-      lista="$lista $pantalla_base wine wine64 fonts-wine"; WINE=1 ;;
+      lista="$lista $pantalla_base wine wine64 wine64-preloader fonts-wine"; WINE=1 ;;
     *) lista="$lista $p" ;;
   esac
 done

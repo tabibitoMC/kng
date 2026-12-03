@@ -176,12 +176,32 @@ static void vma_protect(Proc *pr,u64 s,u64 e,u32 prot){
 #define MAP_SHARED_  0x01
 #define MAP_FIXED_   0x10
 #define MAP_ANON_    0x20
+/* 1 si [s,e) esta libre de verdad: sin regiones, sin paginas cargadas de golpe (programa, brk) y lejos del brk. Para las
+   direcciones sugeridas (Wine pone datos de Windows en direcciones fijas: 0x7ffe0000, 0x140000000...) */
+static int range_free(Proc *pr,u64 s,u64 e){
+    if(s<USER_MIN||e>MMAP_BASE||e<=s) return 0;
+    for(int i=0;i<pr->nvma;i++) if(pr->vma[i].s<e&&pr->vma[i].e>s) return 0;
+    if(pr->brk0&&s<pr->brk0+(1ull<<30)&&e>pr->brk0) return 0;               /* el brk necesita espacio para crecer */
+    for(u64 va=s;va<e;){                                                    /* paginas ya puestas (ELF, brk): salta huecos de tabla */
+        u64 *t=pr->pml4; if(!t) return 1;
+        u64 e4=t[(va>>39)&511]; if(!(e4&1)){ va=(va|((1ull<<39)-1))+1; continue; }
+        t=(u64*)(uintptr_t)(e4&~0xFFFull);
+        u64 e3=t[(va>>30)&511]; if(!(e3&1)){ va=(va|((1ull<<30)-1))+1; continue; }
+        t=(u64*)(uintptr_t)(e3&~0xFFFull);
+        u64 e2=t[(va>>21)&511]; if(!(e2&1)){ va=(va|((1ull<<21)-1))+1; continue; }
+        if(e2&0x80) return 0;
+        t=(u64*)(uintptr_t)(e2&~0xFFFull);
+        if(t[(va>>12)&511]&0x401) return 0;
+        va+=4096; }
+    return 1;
+}
 static u64 sys_mmap(u64 addr,u64 len,u64 prot,u64 flags,u64 fdn,u64 off){
     if(!len) return RET_ERR(EINVAL);
     len=(len+4095)&~4095ull;
     u64 va;
     if((flags&MAP_FIXED_) && addr>=USER_MIN && addr+len<=USER_MAX && !(addr&0xFFF)) va=addr;
-    else if(!(flags&MAP_FIXED_) && addr>=USER_MIN && addr+len<=MMAP_BASE && !(addr&0xFFF) && vma_find(CP,addr)<0 && vma_find(CP,addr+len-1)<0 && 0) va=addr;
+    else if((flags&0x100000)&&addr&&!(addr&0xFFF)){ if(!range_free(CP,addr,addr+len)) return RET_ERR(17); va=addr; }   /* MAP_FIXED_NOREPLACE */
+    else if(addr&&!(addr&0xFFF)&&addr+len<=(1ull<<40)&&range_free(CP,addr,addr+len)) va=addr;   /* direccion sugerida (debajo de 1 TB) y libre: se respeta, como Linux */
     else { va=CP->mmap_next; if(va+len>=STACK_TOP-STACK_SIZE-(1ull<<20)) return RET_ERR(ENOMEM); CP->mmap_next+=len+4096; }
     u32 pr=(u32)(prot&7);
     if(va<MMAP_BASE) pt_walk(CP,va,va+len,pg_release,0);                  /* encima de zonas cargadas de golpe (programa, brk): se descartan sus paginas */
