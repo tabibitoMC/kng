@@ -150,3 +150,12 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
   Rendimiento: automatico mide la PC al arrancar; >=28 ms por cuadro -> sin vidrio, animaciones, lupa ni sombras);
   ventanas de Linux: solo se redibujan los cuadros de 64x64 que cambiaron.
 - tools/dev/bench.c: mide el escritorio a 1920x1080 (gcc -O2 -w tools/dev/bench.c -o /tmp/bench).
+
+## (12) Capa de Windows (Wine) - EN CURSO
+- `instalar wine` (wine, wine64, wine64-preloader; arregla_wine hace los enlaces que el postinst de Debian no logra crear en kng).
+- `windows prog.exe` (tools/rootfs-es/usr/local/bin/windows); doble clic en .exe/.msi/.bat (windows_open en gui_extra.inc);
+  "Windows (C:)" en Archivos; "Windows (Wine)" en Programas; programas instalados por Wine en el menu Inicio.
+- Kernel: ARCH_SET_GS/GET_GS por hilo; mmap respeta direcciones sugeridas libres (<1 TB) y MAP_FIXED_NOREPLACE;
+  textos de argv/env en el orden de Linux.
+- Prueba: workflow windows.yml (compila hola.exe y ventana.exe con mingw; tools/ci/wine.txt). Ultimo error visto:
+  el preloader se caia por el orden de argv (corregido, pendiente de confirmar). Solo programas de 64 bits.
