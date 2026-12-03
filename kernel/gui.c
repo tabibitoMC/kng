@@ -9,11 +9,12 @@
 #include "html.h"
 #include "net.h"
 #include "hda.h"
+#include "imagen.h"
 #include "disk.h"
 #include "zip.h"
 #include "idiomas.inc"                                            /* español / quechua sureño / quechua de Huánuco */
 
-enum { A_ABOUT, A_BROWSER, A_FILES, A_TERM, A_SETTINGS, A_VIEWER, A_NOTES, A_CALC, A_SNAKE, A_MONITOR, A_XSCR, A_PROGS, A_XWIN };
+enum { A_ABOUT, A_BROWSER, A_FILES, A_TERM, A_SETTINGS, A_VIEWER, A_NOTES, A_CALC, A_SNAKE, A_MONITOR, A_XSCR, A_PROGS, A_XWIN, A_IMAGE };
 #define SGW 20
 #define SGH 16
 #define SCELL 20
@@ -35,7 +36,7 @@ typedef struct {
     int busy, bpid, esc, escp, escv[6], escq, savr, savc;                         /* terminal: programa pegado, secuencias ANSI */
     int xw, xh; uint32_t xnext; int xlx, xly; uint32_t xsum; int xnegro;                                     /* pantalla X (servidor Xvfb) */
     FsNode *dir, *sel, *last; int scroll; uint32_t lastclick;                    /* archivos / visor */
-    FsNode *file;                                                                /* visor */
+    FsNode *file; uint32_t *img; int iw, ih;                                     /* visor (de texto o de imagenes) */
     char url[192], hist[8][192], ebuf[192]; int nhist, bscroll, editing, elen; HPage page;   /* navegador */
     char *doc; int doclen, loading, selall; char err[100];                               /* pagina descargada por http */
     char note[NOTEMAX+1]; int nlen; char nstat[48];                              /* notas */
@@ -161,7 +162,11 @@ static uint32_t *get_thumb(int i){
         for(int y=0;y<THH;y++) for(int x=0;x<THW;x++) thumb[i][y*THW+x]=wall_px(i,x*gw/THW,y*gh/THH,gw,gh); }
     return thumb[i];
 }
+#define WALL_IMG 9
+static uint32_t *wimg; static void wall_from_img(void); static int fondo_cargar(FsNode *f);
 static void build_wall(void){
+    if(wall_i==WALL_IMG&&wimg){ wall_from_img(); return; }                   /* imagen propia (gui_extra.inc) */
+    if(wall_i>=NFONDOS) wall_i=TM->fondo;
     for(int y=0;y<gh;y++) for(int x=0;x<gw;x++) wall[y*gw+x]=wall_px(wall_i,x,y,gw,gh);
     uint32_t *save=bb; bb=wall; clip_reset();                                   /* marca de agua: la corona */
     int cw=gw*18/100; crown(gw*74/100,gh*38/100,cw,0xffffff,0xffffff,38);
@@ -181,7 +186,7 @@ static void win_close(int wi){
     if(wins[wi].type==A_TERM&&wins[wi].busy){ char kc[32]="matar "; cat_int(kc,sizeof kc,wins[wi].bpid); kshell_exec(kc); wins[wi].busy=0; }
     int k=0; while(k<nord && order[k]!=wi) k++;
     for(;k<nord-1;k++) order[k]=order[k+1];
-    doc_free(&wins[wi]); if(wins[wi].xicon){ kfree(wins[wi].xicon); wins[wi].xicon=0; }
+    doc_free(&wins[wi]); if(wins[wi].xicon){ kfree(wins[wi].xicon); wins[wi].xicon=0; } if(wins[wi].img){ kfree(wins[wi].img); wins[wi].img=0; }
     nord--; wins[wi].used=0; dirty=1;
 }
 static void set_title(Win *w,const char *t){ k_strcpy(w->title,t,sizeof w->title); }
@@ -342,6 +347,7 @@ static Win *open_app(int type){
                      memset(w->grid,' ',sizeof w->grid); tp(w,"Virú OS - terminal. Escribe 'help'.\n"); term_prompt(w); break;
     case A_SETTINGS: w->w=SBW+622; w->h=560; set_title(w,"Ajustes"); break;
     case A_VIEWER:   w->w=600; w->h=420; set_title(w,"Visor de texto"); break;
+    case A_IMAGE:    w->w=k_min(820,gw-60); w->h=k_min(TB+1+600,gh-BARH-90); set_title(w,"Visor de imagenes"); break;
     case A_NOTES:    w->w=520; w->h=400; set_title(w,"Notas"); break;
     case A_CALC:     w->w=272; w->h=TB+1+316; set_title(w,"Calculadora"); w->cdec=-1; break;
     case A_MONITOR:  w->w=560; w->h=TB+1+360; set_title(w,"Monitor del sistema"); break;
@@ -361,6 +367,7 @@ static Win *open_app(int type){
 static int ext_is(const FsNode *f,const char *e);
 static const char *ext_of(const char *n);
 static void run_quiet(const char *cmd);
+static int img_ext(const FsNode *n); static int viewer_open(FsNode *n); static void viewer_draw(Win *w,int cx,int cy,int cw,int ch);
 static int linux_open(FsNode *n){                                  /* 1 si se abrio con un programa de Linux */
     static const char *OFI[]={"odt","ods","odp","doc","docx","xls","xlsx","ppt","pptx","rtf",0}, *WEB[]={"pdf","svg","webp",0}, *IMG[]={"png","jpg","jpeg","gif","bmp",0};
     static const char *P_OFI[][2]={{"/usr/bin/libreoffice","libreoffice"},{"/opt/openoffice4/program/soffice","openoffice"},{0,0}};
@@ -383,6 +390,7 @@ static void open_file(FsNode *n){
         Win *b=open_app(A_BROWSER); char u[192]="file://"; char p[80]; fs_path(n,p,sizeof p); cat(u,sizeof u,p); if(b) nav(b,u,1);
     } else if(n->size<NOTEMAX && (ext_is(n,"txt")||ext_is(n,"md")||ext_is(n,"sh")||ext_is(n,"py")||ext_is(n,"c")||ext_is(n,"h")||ext_is(n,"json")||ext_is(n,"css")||ext_is(n,"js")||ext_is(n,"csv")||ext_is(n,"conf")||ext_is(n,"cfg")||ext_is(n,"log")||(!*ext_of(n->name)&&(!n->size||n->data[0]!=0x7f)))){
         Win *nw=open_app(A_NOTES); if(nw){ nw->file=n; nw->nlen=n->size; if(n->size) memcpy(nw->note,n->data,(size_t)n->size); nw->note[nw->nlen]=0; nw->nstat[0]=0; set_title(nw,n->name); dirty=1; }
+    } else if(img_ext(n)&&viewer_open(n)){                          /* PNG y BMP: visor propio */
     } else if(linux_open(n)){                                       /* documentos de oficina, PDF, imagenes...: con un programa de Linux instalado */
     } else { Win *v=open_app(A_VIEWER); if(v){ v->file=n; v->scroll=0; set_title(v,n->name); } }
 }
@@ -1115,7 +1123,7 @@ static void fm_drop(void){                                          /* se solto 
     dsk_sync(); dirty=1;
 }
 
-static int win_resizable(const Win *w){ return w->type==A_BROWSER||w->type==A_FILES||w->type==A_NOTES||w->type==A_VIEWER||w->type==A_PROGS; }
+static int win_resizable(const Win *w){ return w->type==A_BROWSER||w->type==A_FILES||w->type==A_NOTES||w->type==A_VIEWER||w->type==A_PROGS||w->type==A_IMAGE; }
 static void win_anim_from(Win *w);
 static int dock_res(void);
 static void win_restore(Win *w){ if(!w->maxed) return; win_anim_from(w); dwin(w); w->x=w->rx; w->y=w->ry; w->w=w->rw; w->h=w->rh; w->maxed=0; dirty=1; }
@@ -1338,6 +1346,7 @@ static void draw_window(int wi,int focused){
         if(w->page.title[0]){ char t[40]="Navegador - "; cat(t,40,w->page.title); k_strcpy(w->title,t,40); }
         if(w->page.content_h>vh){ int bh=vh*vh/w->page.content_h; int by=vy+w->bscroll*(vh-bh)/k_max(1,w->page.content_h-vh); rrect(cx+cw-8,by,4,bh,2,C_DIM,160); }
         break; }
+    case A_IMAGE: viewer_draw(w,cx,cy,cw,ch); break;
     case A_PROGS:{
         app_toolbar(cx,cy,cw,56);
         text_bold(cx+16,cy+12,"Programas de Linux",C_TXT);
@@ -1734,6 +1743,7 @@ static void cursor_draw(void){
 static int rsz=-1, rsz_e, rsz_mx, rsz_my, rsz_x, rsz_y, rsz_w, rsz_h;         /* cambiar el tamano arrastrando un borde */
 #include "gui_estilo.inc"
 #include "gui_xwin.inc"
+#include "gui_extra.inc"                                         /* menu Inicio, avisos, Alt+Tab, capturas, visor de imagenes */
 
 /* ---------------- render ---------------- */
 static int rect_in(int ax,int ay,int aw,int ah,int bx,int by,int bw,int bh){ return ax>=bx&&ay>=by&&ax+aw<=bx+bw&&ay+ah<=by+bh; }
@@ -1760,7 +1770,7 @@ static void render(void){
     } }
     for(int k=0;k<nord;k++){ Win *w=&wins[order[k]]; if(w->type==A_XWIN&&w->xpop&&rect_hit(w->x,w->y,w->w,w->h,x0,y0,rw,rh)) draw_window(order[k],0); }   /* menus de Linux: siempre encima */
     ghosts_draw();
-    draw_topbar(); draw_dock(); launch_draw(); pw_draw();
+    draw_topbar(); draw_dock(); launch_draw(); pw_draw(); sm_draw(); sw_draw(); toast_draw(); flash_draw();
     if(fd_on){ char g[FS_NAME+4]; k_strcpy(g,fd_name,sizeof g); g[26]=0; int tw=text_w(g)+44;                    /* lo que se esta arrastrando */
         rrect(fd_gx,fd_gy,tw,28,7,0x05060c,200); rrect(fd_gx,fd_gy,tw,28,7,ACCENT,90); draw_doc(fd_gx+8,fd_gy+3); text(fd_gx+34,fd_gy+6,g,0xffffff); }
     mu_draw();
@@ -1771,6 +1781,7 @@ listo:
 }
 static int w_files_editing(void){ int top=win_top(); if(top>=0&&wins[top].type==A_FILES&&wins[top].editing){ static int p; int q=(kticks()/50)&1; if(q!=p){ p=q; dwin(&wins[top]); } } return dren>=0; }
 void gui_frame(void){
+    { uint32_t t0=kticks(); toast_tick(t0); if(fl_t) dirty=1; if(sm_open&&sm_ql){ static int pb; int q=(t0/50)&1; if(q!=pb){ pb=q; sm_mark(); } } }
     uint32_t t=kticks();
     browser_poll();
     if(t>=clk_next){ int h,m; clk_next=t+100; if(!krtc(&h,&m)){ int mm=((h*60+m+tz*60+clk_adj)%1440+1440)%1440; h=mm/60; m=mm%60; if(h!=clk_h||m!=clk_m){ clk_h=h; clk_m=m; dmark_bars(); dmark(gw-240,BARH,240,230); if(bloqueado) dirty=1; } } }
@@ -1940,6 +1951,7 @@ static void app_click(Win *w,int lx,int ly){
     case A_SNAKE:
         if(w->sover||!w->sstart) snake_key(w,' ');
         break;
+    case A_IMAGE: viewer_click(w,lx,ly,cw); break;
     case A_PROGS:
         if(in_rect(lx,ly,cw-196,8,86,24)){ run_quiet("pantalla ver"); dirty=1; }
         else if(in_rect(lx,ly,cw-100,8,84,24)){ run_in_terminal("actualizar"); }
@@ -1954,6 +1966,8 @@ static void app_click(Win *w,int lx,int ly){
 }
 static void on_press(void){
     if(bloqueado){ lock_press(); return; }
+    if(toast_click()) return;
+    if(sm_open&&sm_click()) return;
     if(pw_open&&pw_click()) return;
     if(mu_open){ int i=mu_item_at(mx,my); mu_open=0; dirty=1; if(i>=0) mu_exec(i); return; }
     if(dren>=0) dren_commit();
@@ -1961,6 +1975,7 @@ static void on_press(void){
     if(d>=NDOCK){ int wi=dock_xw[d-NDOCK]; Win *w=&wins[wi];               /* programa de Linux: al frente, o minimizar si ya lo esta */
         if(w->minim){ w->minim=0; w->aopen=1; w->at0=kticks(); focus(wi); } else if(win_top()==wi) win_minimize(wi); else focus(wi);
         dirty=1; return; }
+    if(d==0){ sm_toggle(); return; }                                     /* Inicio: menu con todas las aplicaciones */
     if(d>=0){ int had=0; for(int k=0;k<nord;k++) if(wins[order[k]].type==DOCK_APP[d]) had=1;
         open_app(DOCK_APP[d]); if(!had&&ESTILO!=1){ bnc_i=d; bnc_t=kticks(); } dirty=1; return; }
     if(d==-2){ if(w11_tray(mx,my)){ pw_open=!pw_open; pw_mark(); } return; }
@@ -2073,6 +2088,7 @@ static void mouse_set(int x,int y,int b){
     }
     if(mu_open){ int h=mu_item_at(mx,my); if(h!=mu_hover){ mu_hover=h; dmark(mu_x-6,mu_y-6,mu_w+12,mu_h+12); } }
     if(pw_open){ int h=pw_item_at(mx,my); if(h!=pw_hov){ pw_hov=h; pw_mark(); } }
+    if(sm_open) sm_hover();
     if(pressed||rpressed){ char d[48]="[raton] "; cat_int(d,48,mx); cat(d,48,","); cat_int(d,48,my); cat(d,48,pressed?" izq\n":" der\n"); kserial_puts(d); }   /* para las pruebas automaticas */
     { int xh=xw_mouse(b,omb); if(xh){ pressed=0; rpressed=0; } }      /* clic dentro de un programa de Linux */
     if(pressed) on_press();
@@ -2085,7 +2101,7 @@ void gui_rawkey(int byte){                                       /* bytes crudos
     if(e0){ e0=0; switch(sc){ case 0x1C: code=96; break; case 0x1D: code=97; break; case 0x35: code=98; break; case 0x38: code=100; break; case 0x47: code=102; break; case 0x48: code=103; break;
             case 0x49: code=104; break; case 0x4B: code=105; break; case 0x4D: code=106; break; case 0x4F: code=107; break; case 0x50: code=108; break; case 0x51: code=109; break;
             case 0x52: code=110; break; case 0x53: code=111; break; case 0x5B: code=125; break; case 0x5C: code=126; break; default: return; } }
-    if(top<0||(wins[top].type!=A_XSCR&&wins[top].type!=A_XWIN)||bloqueado) return;
+    if(top<0||(wins[top].type!=A_XSCR&&wins[top].type!=A_XWIN)||bloqueado||sm_open||sw_open) return;
     kinput_event(1,code,down); kinput_event(0,0,0);
 }
 void gui_mouse_abs(int x,int y,int b){ mouse_set(x,y,b); }
@@ -2096,6 +2112,11 @@ void gui_key(int c){
     if(boot_on){ boot_end(); return; }
     if(bloqueado){ lock_key(c); return; }
     if(dren>=0){ if(c=='\n') dren_commit(); else if(c==27){ dren=-1; dirty=1; } else if(c<0x400){ fm_edit_key(c,dren_buf,&dren_len,&dren_all,FS_NAME); DObj *o=&dobj[dren]; dmark(o->x-60,o->y+TILE,o->w+120,30); } return; }
+    if(c==0x503){ captura(); return; }                                   /* Impr Pant */
+    if(c==0x500||c==0x504||c==0x505){ sw_key(c); return; }               /* Alt+Tab */
+    if(c==0x502){ sm_toggle(); return; }                                 /* tecla Windows */
+    if(sm_open){ sm_key(c); return; }
+    if(c==0x501){ int t=win_top(); if(t>=0) win_close_anim(t); return; } /* Alt+F4 */
     if(mu_open&&c==27){ mu_open=0; dirty=1; return; }
     if(c==0x414||c==0x14){ open_app(A_TERM); dirty=1; return; }                   /* Ctrl+T: abrir la terminal */
     int top=win_top();
@@ -2157,6 +2178,7 @@ void gui_key(int c){
         break;
     case A_SNAKE: snake_key(w,c); break;
     case A_SETTINGS: if(set_tab==4) cuenta_key(c); break;
+    case A_IMAGE: if(c==0x13||c==KEY_UP) viewer_step(w,-1); else if(c==0x14||c==KEY_DOWN||c==' ') viewer_step(w,1); else if(c==27) win_close_anim(top); break;
     case A_PROGS: if(c==KEY_DOWN){ w->scroll++; dwin(w); } else if(c==KEY_UP&&w->scroll>0){ w->scroll--; dwin(w); } break;
     case A_VIEWER:
         if(c==KEY_DOWN) scroll_by(&w->scroll,1,100000); else if(c==KEY_UP) scroll_by(&w->scroll,-1,100000);

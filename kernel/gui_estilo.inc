@@ -81,6 +81,7 @@ static void ajustes_guardados(void){                               /* tema, acen
     if(cfg_get("tema",v,sizeof v)&&v[0]>='0'&&v[0]<'0'+NTEMAS) tema_set(v[0]-'0');
     if(cfg_get("acento",v,sizeof v)){ int a=v[0]=='-'?-1:v[0]-'0'; if(a>=-1&&a<6) acc_i=a; }
     if(cfg_get("fondo",v,sizeof v)&&v[0]>='0'&&v[0]<'0'+NFONDOS) wall_i=v[0]-'0';
+    if(cfg_get("fondo",v,sizeof v)&&v[0]=='9'){ char p[160]; if(cfg_get("fondo_img",p,sizeof p)&&!fondo_cargar(fs_resolve(fs_root(),p))) wall_i=WALL_IMG; }
     if(cfg_get("anim",v,sizeof v)) anim_on=v[0]!='0';
     if(cfg_get("transp",v,sizeof v)) transp_on=v[0]!='0';
     if(cfg_get("lupa",v,sizeof v)) lupa_on=v[0]!='0';

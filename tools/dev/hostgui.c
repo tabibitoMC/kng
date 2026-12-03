@@ -51,6 +51,7 @@ int net_state(void){ return 2; }
 #include "../../kernel/zip.c"
 #define HOSTNET 1
 #include "../../kernel/hda.c"
+#include "../../kernel/imagen.c"
 #undef HOSTNET
 /* lo que en el kernel real ponen el shell y los procesos */
 int kattach_pid; char kshell_cwd[96]="/"; void (*kproc_done)(int,int); void kproc_key(int c){ (void)c; }
@@ -119,7 +120,7 @@ int main(void){
     { Win *b=&wins[win_top()]; click(b->x+200,b->y+TB+18); typestr("fallo.test\\"); gui_frame(); gui_frame(); gui_frame(); gui_frame(); }
     shot("05f_http_fallo");
     closeall();
-    dock(0); shot("07_acerca");
+    dock(0); shot("07_menu_inicio"); dock(0); open_app(A_ABOUT); dirty=1; shot("07_acerca");
     closeall();
     dock(7); { Win *st=&wins[win_top()]; click(st->x+1+SBW+20+44+14,st->y+TB+SOY+54); click(st->x+1+SBW+20+96+40,st->y+TB+SOY+114+25); } shot("08_ajustes_cambio");
     closeall();
@@ -185,7 +186,7 @@ int main(void){
       kbd_set_layout(KBD_US); { char kv[16]; cfg_get("teclado",kv,sizeof kv); kbd_set_layout(layout_from_name(kv)); if(kbd_layout()!=KBD_LATAM){ puts("FALLO leer cfg"); return 1; } }
       gui_panic("Falta de pagina","eip",0x1234abcdULL,0x2,0xdeadbeefULL,1); shot("21_panic"); gui_force_redraw(); puts("TECLADO GUI OK"); }
     /* escritorio lleno */
-    dock(0); dock(1); dock(2); dock(3); dock(4); dock(5); dock(6); shot("13_escritorio_lleno");
+    open_app(A_ABOUT); dock(1); dock(2); dock(3); dock(4); dock(5); dock(6); shot("13_escritorio_lleno");
     closeall();
     /* estilos visuales: Frutiger Aero, Windows 11, Mac */
     for(int t=0;t<NTEMAS;t++){ char n[64];
@@ -252,6 +253,27 @@ int main(void){
         dirty=1; gui_frame(); closeall(); }
     tema_aplicar(0,0);
     puts("AJUSTES NUEVOS OK");
+    /* menu Inicio con buscador, Alt+Tab, captura de pantalla, visor de imagenes y fondo propio */
+    for(int t=0;t<NTEMAS;t++){ tema_aplicar(t,0); char n[64];
+        dock(0); if(!sm_open){ puts("FALLO menu Inicio"); return 1; }
+        snprintf(n,sizeof n,"87_t%d_inicio",t); shot(n);
+        gui_key('c'); gui_key('a'); gui_key('l'); snprintf(n,sizeof n,"88_t%d_buscar",t); shot(n);
+        gui_key('\n'); if(sm_open||win_top()<0||wins[win_top()].type!=A_CALC){ puts("FALLO buscar y abrir"); return 1; }
+        open_app(A_FILES); dirty=1; gui_frame();
+        gui_key(0x500); snprintf(n,sizeof n,"89_t%d_alttab",t); shot(n); gui_key(0x504);
+        if(wins[win_top()].type!=A_CALC){ puts("FALLO Alt+Tab"); return 1; }
+        gui_key(0x501); T+=40; gui_frame(); T+=40; gui_frame();
+        closeall(); }
+    tema_aplicar(0,0);
+    { dock(2); gui_key(0x503); FsNode *im=fs_resolve(fs_root(),"/Imagenes"); FsNode *cap=im?fs_find(im,"Captura 1.png"):0;
+      if(!cap){ puts("FALLO captura"); return 1; }
+      int cw2,ch2; uint32_t *p=img_decode((const uint8_t*)cap->data,cap->size,&cw2,&ch2,0); if(!p||cw2!=gw||ch2!=gh){ puts("FALLO PNG de la captura"); return 1; } free(p);
+      T+=5; gui_frame(); shot("90_captura_aviso"); T+=400; gui_frame(); closeall();
+      open_file(cap); if(win_top()<0||wins[win_top()].type!=A_IMAGE||!wins[win_top()].img){ puts("FALLO visor de imagenes"); return 1; }
+      T+=40; gui_frame(); T+=40; shot("91_visor_imagen");
+      fondo_imagen(cap); if(wall_i!=WALL_IMG){ puts("FALLO fondo propio"); return 1; } T+=400; gui_frame(); closeall(); shot("92_fondo_propio");
+      tema_aplicar(0,0); }
+    puts("INICIO, CAPTURAS Y VISOR OK");
     tema_aplicar(0,0);
     /* usuario y contrasena */
     tema_aplicar(0,1);

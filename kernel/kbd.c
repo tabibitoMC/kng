@@ -47,6 +47,7 @@ static int compose(int dk,int c){
     if(c==' ') return dk==DEAD_ACUTE?0xB4:0xA8;
     return c;
 }
+static int alt, alt_tab, win_down, win_only;
 int kbd_feed(uint8_t b){
     if(b==0xE0){ e0=1; return 0; }
     int rel=b&0x80, sc=b&0x7F;
@@ -54,12 +55,20 @@ int kbd_feed(uint8_t b){
         e0=0;
         if(sc==0x38){ altgr=!rel; return 0; }                         /* AltGr */
         if(sc==0x1D){ ctrl=!rel; return 0; }                          /* Ctrl derecho */
+        if(sc==0x5B||sc==0x5C){ if(rel){ int u=win_only; win_down=0; win_only=0; return u?0x502:0; } win_down=1; win_only=1; return 0; }   /* tecla Windows sola: menu Inicio */
         if(rel) return 0;
+        win_only=0;
+        if(sc==0x37) return 0x503;                                     /* Impr Pant: captura */
         switch(sc){ case 0x48: return 0x11; case 0x50: return 0x12; case 0x4B: return 0x13;
                     case 0x4D: return 0x14; case 0x49: return 0x15; case 0x51: return 0x16; case 0x53: return 0x7F; }
         return 0;
     }
     if(sc==0x2A||sc==0x36){ shift=!rel; return 0; }
+    if(sc==0x38){ alt=!rel; if(rel&&alt_tab){ alt_tab=0; return 0x504; } return 0; }   /* Alt izquierdo (al soltarlo termina Alt+Tab) */
+    if(!rel) win_only=0;
+    if(alt&&!rel&&sc==0x0F){ alt_tab=1; return shift?0x505:0x500; }  /* Alt+Tab / Alt+Mayus+Tab */
+    if(alt&&!rel&&sc==0x3E) return 0x501;                            /* Alt+F4: cerrar */
+    if(!rel&&sc==0x54) return 0x503;                                  /* Alt+Impr Pant (SysRq) tambien captura */
     if(sc==0x1D){ ctrl=!rel; return 0; }                              /* Ctrl izquierdo */
     if(rel) return 0;
     if(sc==0x3A){ caps=!caps; return 0; }

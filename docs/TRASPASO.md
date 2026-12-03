@@ -130,3 +130,12 @@ Estado honesto. "VERIFICADO" = lo ejecuto GitHub Actions arrancando kng en QEMU 
   firmware (a menudo 1024x768 estirado). El submenu "Resolucion de pantalla" sigue funcionando (kng_res) y suma 2560x1440 y 3840x2160.
 - gfx.c: escala 2x automatica desde 2400x1350 (2K/4K): gw/gh = tamano logico, gfx_present_rect duplica cada pixel. Ajustes > Pantalla >
   "Escala de la interfaz" (Automatica / 100% / 200%, cfg escala). screen_fit() reacomoda ventanas e iconos tras cambiar resolucion o escala.
+
+## (10) Menu Inicio, atajos, capturas, visor de imagenes
+- gui_extra.inc: menu Inicio (icono Inicio del dock o tecla Windows) con buscador (escribes y filtra, Intro abre), apps de Virú OS,
+  programas de Linux instalados (PAPPS + .desktop) y Bloquear/Reiniciar/Apagar. Alt+Tab (con selector; al soltar Alt cambia),
+  Alt+F4 cierra, Impr Pant guarda /Imagenes/Captura N.png (destello + aviso; clic en el aviso la abre).
+- kbd.c: codigos 0x500 Alt+Tab, 0x505 Alt+Mayus+Tab, 0x504 soltar Alt, 0x501 Alt+F4, 0x502 tecla Windows sola, 0x503 Impr Pant.
+- imagen.c: lee PNG (8 bits, todos los tipos de color, sin entrelazado) y BMP 24/32; escribe PNG sin comprimir.
+- Visor de imagenes (A_IMAGE): PNG/BMP se abren ahi; flechas para anterior/siguiente; "Poner de fondo" (wall_i=9, cfg fondo_img).
+- Avisos: toast(msg, archivo) arriba a la derecha.

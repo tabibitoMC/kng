@@ -138,6 +138,16 @@ static const Trad TRAD[]={
     {"Apagando...","Wañuchichkan...","Wañuchiykan..."},
     {"Reiniciando...","Musuqmanta qallarichkan...","Yapay qallaykan..."},
     {"Hasta pronto","Tupananchikkama","Tinkunantsikyaq"},
+    /* menu Inicio, visor, capturas */
+    {"Escribe para buscar programas","Programakunata maskanaykipaq qillqay","Programakunata ashinaykipaq qillqay"},
+    {"Aplicaciones","Ruranakuna","Ruranakuna"},
+    {"Acerca de","Willakuy","Willakuy"},
+    {"Usuario local","Kaypi apaykachaq","Kaychaw apaykachaq"},
+    {"Nada con ese nombre","Mana imapas kay sutiwanqa","Mana imapis kay shutiwanqa"},
+    {"Resultados (Intro abre el primero)","Tarisqakuna (Intro: ñawpaqtaña kichan)","Tarishqakuna (Intro: puntataña kichan)"},
+    {"Visor de imagenes","Rikch'ay qhawana","Retratu rikana"},
+    {"Poner de fondo","Qhipaman churay","Qipaman churay"},
+    {"Fondo de pantalla cambiado","Qhipa rikch'ay tikrasqa","Qipa retratu trukashqa"},
     {"Disco","Disco","Disco"},
 };
 #define NTRAD ((int)(sizeof TRAD/sizeof TRAD[0]))
