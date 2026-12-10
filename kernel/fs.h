@@ -20,6 +20,8 @@ typedef struct FsNode {
     unsigned short perm;
     int opens, dead;
     struct FsNode *hnext, *lastc;
+    int nosave;
+    uint32_t ver;
 } FsNode;
 extern int fs_track;
 int fs_overlay(const uint8_t *in, int len);

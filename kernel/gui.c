@@ -7,6 +7,8 @@
 #include "html.h"
 #include "net.h"
 #include "hda.h"
+#include "usb.h"
+#include "fat.h"
 #include "imagen.h"
 #include "disk.h"
 #include "zip.h"
@@ -97,6 +99,7 @@ static void dmark_bars(void);
 static void dmark_dock(void);
 static void work_area(int *x, int *y, int *w, int *h);
 static int w11_tray(int px, int py);
+static void toast(const char *m, FsNode *f);
 static int dock_pos;
 #define NSET 11
 static const char *SET_TT[NSET];
@@ -1290,7 +1293,7 @@ static void term_cmd(Win *w, char *line) {
     } else if (!k_strcmp(cmd, "guardar")) {
         int r = virufs_save();
         tp(w, r == 0 ? "guardado en disco\n" : virufs_active() ? "no se pudo guardar (disco lleno o error)\n"
-                                                              : "no hay disco VIRUFS montado (usa: disco formatear si)\n");
+                                                               : "no hay disco VIRUFS montado (usa: disco formatear si)\n");
     } else if (!k_strcmp(cmd, "disco")) {
         if (!k_strcmp(arg, "formatear si")) {
             int r = virufs_format();
@@ -4380,6 +4383,21 @@ static void draw_window_(int wi, int focused) {
                         button(cx + 20 + i * 180, oy + 250, 170, 28, RL[i], perf_pref == i);
                 }
                 text(cx + 20, oy + 286, "Ligero: sin vidrio, sin animaciones ni lupa del dock. Va mas fluido en PCs lentas.", C_DIM);
+                text_bold(cx + 20, oy + 320, "Dispositivos USB", C_TXT);
+                text(cx + 180, oy + 320, usb_desc(), C_DIM);
+                {
+                    static const char *UK[5] = {"Otro", "Teclado", "Ratón", "Memoria", "Hub"};
+                    int n = usb_count(), yy = oy + 344;
+                    if (!n)
+                        text(cx + 20, yy, "Ningún dispositivo USB conectado (o el equipo no tiene USB 3).", C_DIM);
+                    for (int i = 0; i < n && i < 6 && yy < cy + ch - 60; i++, yy += 20) {
+                        b[0] = 0;
+                        cat(b, 96, UK[usb_kind(i) % 5]);
+                        cat(b, 96, ": ");
+                        cat(b, 96, usb_name(i));
+                        text(cx + 20, yy, b, C_DIM);
+                    }
+                }
                 button(cx + 20, cy + ch - 44, 110, 28, "Reiniciar", 0);
                 button(cx + 264, cy + ch - 44, 230, 28, "Buscar actualizaciones", 0);
                 button(cx + 142, cy + ch - 44, 110, 28, "Apagar", 0);
@@ -4665,6 +4683,45 @@ static void dsk_moveto(int i, int x, int y) {
     dsk_clamp(o);
     dmark(o->x - 6, o->y - 6, o->w + 12, o->h + 12);
 }
+static int dsk_cell_free(int skip, int px, int py) {
+    for (int j = 0; j < NDO; j++) {
+        DObj *o = &dobj[j];
+        if (j == skip || o->kind < 0 || !dobj_vis(j))
+            continue;
+        if (px < o->x + o->w && px + 76 > o->x && py < o->y + o->h && py + 84 > o->y)
+            return 0;
+    }
+    return 1;
+}
+static void dsk_snap(int i) {
+    DObj *o = &dobj[i];
+    if (o->kind >= 100 && o->kind < 200)
+        return;
+    int ax, ay, aw, ah;
+    work_area(&ax, &ay, &aw, &ah);
+    int gx = ax + 22, gy = ay + 18, cwd = 90, chg = 96;
+    int ncol = k_max(1, (aw - 22 - 76) / cwd + 1), nrow = k_max(1, (ah - 18 - 84) / chg + 1);
+    int c0 = (o->x - gx + cwd / 2) / cwd, r0 = (o->y - gy + chg / 2) / chg;
+    c0 = c0 < 0 ? 0 : c0 >= ncol ? ncol - 1
+                                 : c0;
+    r0 = r0 < 0 ? 0 : r0 >= nrow ? nrow - 1
+                                 : r0;
+    int bx = -1, by = -1, bd = 1 << 30;
+    for (int c = 0; c < ncol; c++)
+        for (int r = 0; r < nrow; r++) {
+            int d = (c - c0) * (c - c0) * 4 + (r - r0) * (r - r0) * 4 + (c != c0) + (r != r0);
+            if (d >= bd)
+                continue;
+            int px = gx + c * cwd, py = gy + r * chg;
+            if (!dsk_cell_free(i, px, py))
+                continue;
+            bd = d;
+            bx = px;
+            by = py;
+        }
+    if (bx >= 0)
+        dsk_moveto(i, bx + (76 - o->w) / 2, by);
+}
 static void dsk_free_slot(int *x, int *y) {
     for (int col = 0; col < 14; col++)
         for (int row = 0; row < 8; row++) {
@@ -4719,6 +4776,8 @@ static void dsk_sync(void) {
             o->x = dsk_nx;
             o->y = dsk_ny;
             dsk_nx = -1;
+            dsk_clamp(o);
+            dsk_snap(i);
         } else
             dsk_free_slot(&o->x, &o->y);
         dsk_clamp(o);
@@ -4952,6 +5011,7 @@ void gui_frame(void) {
     {
         uint32_t t0 = kticks();
         toast_tick(t0);
+        usb_tick(t0);
         if (fl_t)
             dirty = 1;
         if (sm_open && sm_ql) {
@@ -5052,7 +5112,15 @@ void gui_frame(void) {
         }
     }
     snake_tick(t);
-    virufs_tick();
+    {
+        static int save_warned;
+        int r = virufs_tick();
+        if (r < 0 && !save_warned) {
+            save_warned = 1;
+            toast("No se pudieron guardar los cambios en el disco (¿disco lleno o dañado?)", 0);
+        } else if (r > 0)
+            save_warned = 0;
+    }
     anim_tick();
     xw_tick(t);
     boot_tick();
@@ -5668,7 +5736,7 @@ static void on_press(void) {
         return;
     }
     if (my < BARH) {
-        if (mx > gw - 48) {
+        if (mx > gw - 130) {
             pw_open = !pw_open;
             pw_mark();
         }
@@ -5973,8 +6041,8 @@ static void mouse_set(int x, int y, int b) {
         if (released) {
             int i = ddrag;
             ddrag = -1;
-            if (dmoved && o->kind == 200)
-                dsk_drop(i);
+            if (dmoved && !(o->kind == 200 && dsk_drop(i)) && o->kind >= 0)
+                dsk_snap(i);
             if (!dmoved && ((o->kind >= 0 && o->kind < 8) || o->kind == 200)) {
                 uint32_t t = kticks();
                 if (dlast == i && t - dlastt < 50) {

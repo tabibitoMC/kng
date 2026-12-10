@@ -4,7 +4,7 @@ LDFLAGS = -m32 -T linker.ld -nostdlib -static -Wl,-z,noexecstack -Wl,--build-id=
 ULDFLAGS= -m32 -T user/user.ld -nostdlib -static -Wl,-z,noexecstack -Wl,--build-id=none -Wl,-m,elf_i386 -Wl,-z,max-page-size=4096 -Wl,-z,noseparate-code
 PROGS   = utest crash spin ush forktest
 UELF    = $(PROGS:%=user/%.elf)
-OBJS    = kernel.o gfx.o fs.o html.o gui.o net.o hda.o imagen.o disk.o kbd.o zip.o blob.o
+OBJS    = kernel.o gfx.o fs.o html.o gui.o net.o hda.o usb.o fat.o ntfs.o imagen.o disk.o kbd.o zip.o blob.o
 
 # viru-kernel.elf      : pide modo grafico 1024x768x32 a GRUB (se usa en la ISO)
 # viru-kernel-text.elf : sin peticion de video (para QEMU -kernel y las autopruebas)
@@ -18,7 +18,7 @@ boot.o: boot.S
 	$(CC) -m32 -c $< -o $@
 boot-text.o: boot.S
 	$(CC) -m32 -DNOVIDEO -c $< -o $@
-%.o: %.c gui_estilo.inc gui_xwin.inc gui_extra.inc idiomas.inc iconos_temas.h viru.h gfx.h gui.h fs.h html.h net.h hda.h disk.h net_pcnet_virtio.h
+%.o: %.c gui_estilo.inc gui_xwin.inc gui_extra.inc idiomas.inc iconos_temas.h viru.h gfx.h gui.h fs.h html.h net.h hda.h usb.h fat.h disk.h net_pcnet_virtio.h
 	$(CC) $(KFLAGS) -c $< -o $@
 blob.o: blob.S $(UELF)
 	$(CC) -m32 -c blob.S -o $@

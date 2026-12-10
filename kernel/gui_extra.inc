@@ -718,3 +718,52 @@ static void sm_key(int c) {
     }
     sm_mark();
 }
+
+static int fs_under(FsNode *n, FsNode *top) {
+    for (int g = 0; n && g < 64; g++, n = n->parent)
+        if (n == top)
+            return 1;
+    return 0;
+}
+static void usb_before_unmount(FsNode *top) {
+    for (int i = 0; i < MAXW; i++) {
+        Win *w = &wins[i];
+        if (fs_under(w->dir, top)) {
+            w->dir = fs_root();
+            w->scroll = 0;
+        }
+        if (fs_under(w->cwd, top))
+            w->cwd = fs_root();
+        if (fs_under(w->sel, top))
+            w->sel = 0;
+        if (fs_under(w->last, top))
+            w->last = 0;
+        if (fs_under(w->file, top))
+            w->file = 0;
+    }
+    if (fs_under(ts_file, top))
+        ts_file = 0;
+    if (fs_under(fm_unz, top))
+        fm_unz = 0;
+    dirty = 1;
+}
+static void usb_tick(uint32_t t) {
+    static uint32_t last;
+    if ((int)(t - last) < 40)
+        return;
+    last = t;
+    {
+        char m[120];
+        if (usb_storage_flush(m, sizeof m, 0) && m[0])
+            toast(m, 0);
+    }
+    usb_unmount_hook = usb_before_unmount;
+    char m[96];
+    if (usb_storage_sync(m, sizeof m) && m[0]) {
+        FsNode *u = fs_find(fs_root(), "USB");
+        toast(m, u && u->child ? u : 0);
+        if (u && !u->child)
+            fs_remove(u);
+        dirty = 1;
+    }
+}

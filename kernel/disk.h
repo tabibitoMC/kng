@@ -12,7 +12,7 @@ int virufs_mount(void);
 int virufs_save(void);
 int virufs_format(void);
 int virufs_active(void);
-void virufs_tick(void);
+int virufs_tick(void);
 uint32_t virufs_last_size(void);
 extern void *(*viru_mmio_map)(uint64_t phys, uint64_t len);
 extern const uint8_t *(*viru_disk_image)(uint32_t *len);

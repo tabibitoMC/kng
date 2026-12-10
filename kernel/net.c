@@ -1,5 +1,6 @@
 #include "net.h"
 #include "hda.h"
+#include "usb.h"
 
 typedef uint8_t u8;
 typedef uint16_t u16;
@@ -2035,6 +2036,8 @@ static void wget_step(void) {
 int net_cmd(char *l) {
     while (*l == ' ')
         l++;
+    if (usb_cmd(l))
+        return 1;
     if (hda_cmd(l))
         return 1;
     if (!k_strcmp(l, "red renovar")) {

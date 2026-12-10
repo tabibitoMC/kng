@@ -5,7 +5,9 @@ void (*fs_shm_hook)(void *shm);
 void (*fs_shm_size)(void *shm, int size);
 uint32_t (*fs_now)(void);
 int fs_track;
+static uint32_t ver_seq;
 static void touch(FsNode *n) {
+    n->ver = ++ver_seq;
     if (fs_now)
         n->mtime = fs_now();
     if (fs_track)
@@ -480,7 +482,7 @@ static void sput1(uint8_t *o, int k, int v) {
 }
 static int ser_rec(FsNode *d, uint8_t *o, int max, int k, int *any) {
     for (FsNode *c = d->child; c; c = c->next) {
-        if (c->dev)
+        if (c->dev || c->nosave)
             continue;
         int keep = !c->sys || c->chg, nl = k_strlen(c->name);
         if (c->link) {

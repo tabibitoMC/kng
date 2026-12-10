@@ -722,15 +722,24 @@ static void tray_draw(int rx, int cy, uint32_t col) {
     circle(rx - 14, cy, 7, col, 255);
     circle(rx - 14, cy, 4, 0x05060c, 200);
     fill(rx - 15, cy - 10, 2, 6, col, 255);
+    int kx;
     {
         const char *lc = layout_code(kbd_layout());
         char up[4] = {(char)(lc[0] - 32), (char)(lc[1] ? lc[1] - 32 : 0), (char)(lc[1] && lc[2] ? lc[2] - 32 : 0), 0};
-        text(rx - 40 - text_w(up), cy - 8, up, col);
+        int tx = rx - 40 - text_w(up);
+        text(tx, cy - 8, up, col);
+        kx = tx - 24;
+        rrect(kx, cy - 6, 18, 12, 3, col, 200);
+        rrect(kx + 1, cy - 5, 16, 10, 2, 0x000000, 120);
+        for (int r = 0; r < 2; r++)
+            for (int c = 0; c < 4; c++)
+                fill(kx + 3 + c * 4, cy - 3 + r * 3, 2, 2, col, 230);
+        fill(kx + 5, cy + 3, 8, 1, col, 230);
     }
     {
-        int st = net_state(), nx = rx - 100;
+        int st = net_state(), nx = kx - 30;
         for (int b = 0; b < 4; b++)
-            fill(nx + b * 5, cy + 6 - (b + 1) * 3, 3, (b + 1) * 3, st >= 2 ? 0x7ee787 : col, st >= 2 ? 255 : (b == 0 ? 200 : 70));
+            rrect(nx + b * 5, cy + 7 - (b + 1) * 3, 3, (b + 1) * 3, 1, st >= 2 ? 0x7ee787 : col, st >= 2 ? 255 : (b == 0 ? 200 : 70));
     }
 }
 static void draw_topbar(void) {
@@ -1226,9 +1235,9 @@ static void sel_row(int x, int y, int w, int h) {
 static uint32_t sel_txt(void) {
     return ESTILO == 2 ? 0xffffff : C_TXT;
 }
-#define NFMP 8
-static const char *FMP_L[NFMP] = {"Inicio", "Escritorio", "Documentos", "Imagenes", "Programas", "Sistema", "Papelera", "Windows (C:)"};
-static const char *FMP_P[NFMP] = {"/", "/Escritorio", "/Documentos", "/Imagenes", "/Programas", "/Sistema", 0, "/root/.wine/drive_c"};
+#define NFMP 9
+static const char *FMP_L[NFMP] = {"Inicio", "Escritorio", "Documentos", "Imagenes", "Programas", "Sistema", "Papelera", "Windows (C:)", "Memorias USB"};
+static const char *FMP_P[NFMP] = {"/", "/Escritorio", "/Documentos", "/Imagenes", "/Programas", "/Sistema", 0, "/root/.wine/drive_c", "/USB"};
 static FsNode *trash_dir(void);
 static FsNode *fm_place(int i) {
     return FMP_P[i] ? fs_resolve(fs_root(), FMP_P[i]) : trash_dir();
@@ -1236,20 +1245,24 @@ static FsNode *fm_place(int i) {
 static FsNode *fm_place_at(int ly) {
     if (ly < 40)
         return 0;
-    int i = (ly - 40) / 32;
-    if (i >= NFMP)
-        return 0;
-    FsNode *d = fm_place(i);
-    return d && d->dir ? d : 0;
-}
-static void fm_sidebar(Win *w, int cx, int cy, int ch) {
-    side_bg(cx, cy, FMS, ch);
-    text_bold(cx + 14, cy + 14, "Lugares", ESTILO == 0 ? 0x2a5a8a : C_DIM);
+    int r = (ly - 40) / 32;
     for (int i = 0; i < NFMP; i++) {
         FsNode *d = fm_place(i);
         if (!d || !d->dir)
             continue;
-        int y = cy + 40 + i * 32, sel = d == w->dir;
+        if (r-- == 0)
+            return d;
+    }
+    return 0;
+}
+static void fm_sidebar(Win *w, int cx, int cy, int ch) {
+    side_bg(cx, cy, FMS, ch);
+    text_bold(cx + 14, cy + 14, "Lugares", ESTILO == 0 ? 0x2a5a8a : C_DIM);
+    for (int i = 0, row = 0; i < NFMP; i++) {
+        FsNode *d = fm_place(i);
+        if (!d || !d->dir)
+            continue;
+        int y = cy + 40 + row++ * 32, sel = d == w->dir;
         if (sel)
             sel_row(cx + 6, y, FMS - 12, 28);
         int ix = cx + 14, iy = y + 5;
@@ -1260,6 +1273,12 @@ static void fm_sidebar(Win *w, int cx, int cy, int ch) {
             rrect(ix + 3, iy + 4, 14, 14, 2, tc, 255);
             fill(ix + 1, iy + 2, 18, 2, tc, 255);
             fill(ix + 7, iy, 6, 2, tc, 255);
+        } else if (i == 8) {
+            rrect(ix + 4, iy + 6, 12, 14, 3, 0x38bdf8, 255);
+            rrect(ix + 6, iy + 1, 8, 6, 1, 0xcbd5e1, 255);
+            fill(ix + 8, iy + 3, 1, 2, 0x334155, 255);
+            fill(ix + 11, iy + 3, 1, 2, 0x334155, 255);
+            fill(ix + 7, iy + 13, 6, 1, 0xffffff, 140);
         } else if (i == 7) {
             for (int q = 0; q < 4; q++)
                 rrect(ix + (q & 1) * 10, iy + 2 + (q >> 1) * 9, 9, 8, 1, (const uint32_t[]){0xf25022, 0x7fba00, 0x00a4ef, 0xffb900}[q], 255);
@@ -1280,9 +1299,10 @@ static int pw_n(void) {
 static int pw_act(int i) {
     return cu_user[0] ? i : (i == 0 ? 0 : i + 1);
 }
+#define QH 176
 static void pw_geom(int *x, int *y, int *w, int *h) {
-    *w = 210;
-    *h = 12 + pw_n() * 38;
+    *w = 280;
+    *h = QH + 12 + pw_n() * 38;
     *x = gw - *w - 8;
     *y = BARH + 6;
     if (ESTILO == 1) {
@@ -1307,9 +1327,80 @@ static void pw_mark(void) {
 static int pw_item_at(int px, int py) {
     int x, y, w, h;
     pw_geom(&x, &y, &w, &h);
-    if (!in_rect(px, py, x, y + 6, w, h - 12))
+    if (!in_rect(px, py, x, y + QH + 6, w, h - QH - 12))
         return -1;
-    return (py - y - 6) / 38;
+    return (py - y - QH - 6) / 38;
+}
+static const char *QS_KB[3] = {"US", "LATAM", "ES"};
+static void qs_net_icon(int x, int y, int on, uint32_t c) {
+    for (int b = 0; b < 4; b++)
+        rrect(x + b * 6, y + 14 - (b + 1) * 4, 4, (b + 1) * 4, 1, on ? 0x4ade80 : c, on ? 255 : (b == 0 ? 220 : 80));
+}
+static void qs_vol_geom(int x, int y, int w, int *sx, int *sy, int *sw) {
+    *sx = x + 96;
+    *sy = y + 132;
+    *sw = w - 96 - 58;
+}
+static void qs_draw(int x, int y, int w) {
+    uint32_t tc = ESTILO == 0 ? 0x0a2e55 : 0xffffff, dc = ESTILO == 0 ? 0x2d4f73 : 0xb8bcc8;
+    text_bold(x + 16, y + 12, "Acceso rápido", tc);
+    fill(x + 14, y + 34, w - 28, 1, ESTILO == 0 ? 0x0a2e55 : 0xffffff, 40);
+    int st = net_state();
+    rrect(x + 12, y + 42, w - 24, 34, 8, ESTILO == 0 ? 0xffffff : 0xffffff, ESTILO == 0 ? 120 : 18);
+    qs_net_icon(x + 22, y + 50, st >= 2, dc);
+    text(x + 54, y + 44, st >= 2 ? "Red conectada" : st == 1 ? "Conectando..."
+                                                             : "Sin conexión",
+         tc);
+    text(x + 54, y + 60, st >= 1 ? "Ethernet (cable)" : "Wi-Fi: tu tarjeta aún no es compatible", dc);
+    text(x + 16, y + 92, "Teclado", dc);
+    int kl = kbd_layout();
+    for (int i = 0; i < 3; i++) {
+        int bx = x + 96 + i * 58, sel = kl == i;
+        rrect(bx, y + 88, 54, 26, 7, sel ? ACCENT : (ESTILO == 0 ? 0xffffff : 0xffffff), sel ? 235 : (ESTILO == 0 ? 140 : 26));
+        int lw = text_w(QS_KB[i]);
+        text(bx + (54 - lw) / 2, y + 93, QS_KB[i], sel ? 0xffffff : tc);
+    }
+    text(x + 16, y + 128, "Volumen", dc);
+    int sx, sy, sw;
+    qs_vol_geom(x, y, w, &sx, &sy, &sw);
+    int v = hda_volume(), fw = sw * v / 100;
+    rrect(sx, sy + 6, sw, 6, 3, ESTILO == 0 ? 0x0a2e55 : 0xffffff, 50);
+    if (fw > 0)
+        rrect(sx, sy + 6, fw, 6, 3, ACCENT, 255);
+    circle(sx + fw, sy + 9, 8, 0xffffff, 255);
+    circle(sx + fw, sy + 9, 4, ACCENT, 255);
+    char vb[8] = "";
+    cat_int(vb, 8, v);
+    cat(vb, 8, "%");
+    text(sx + sw + 14, sy + 1, vb, tc);
+    fill(x + 14, y + QH - 2, w - 28, 1, ESTILO == 0 ? 0x0a2e55 : 0xffffff, 40);
+}
+static int qs_click(void) {
+    int x, y, w, h;
+    pw_geom(&x, &y, &w, &h);
+    if (!in_rect(mx, my, x, y, w, QH))
+        return 0;
+    for (int i = 0; i < 3; i++)
+        if (in_rect(mx, my, x + 96 + i * 58, y + 86, 54, 30)) {
+            set_layout(i);
+            toast(i == 0 ? "Teclado: inglés (US)" : i == 1 ? "Teclado: español latinoamericano"
+                                                           : "Teclado: español (España)",
+                  0);
+        }
+    int sx, sy, sw;
+    qs_vol_geom(x, y, w, &sx, &sy, &sw);
+    if (in_rect(mx, my, sx - 10, sy - 6, sw + 20, 30)) {
+        int v = (mx - sx) * 100 / sw;
+        v = v < 0 ? 0 : v > 100 ? 100
+                                : v;
+        hda_set_volume(v);
+        char b[8] = "";
+        cat_int(b, 8, hda_volume());
+        cfg_set("volumen", b);
+    }
+    pw_mark();
+    dirty = 1;
+    return 1;
 }
 static void pw_draw(void) {
     if (!pw_open)
@@ -1320,8 +1411,9 @@ static void pw_draw(void) {
     for (int i = 3; i >= 1; i--)
         rrect(x - i, y - i + 4, w + 2 * i, h + 2 * i, 12 + i, 0x000000, 24);
     glass_panel(x, y, w, h, 12);
+    qs_draw(x, y, w);
     for (int i = 0; i < pw_n(); i++) {
-        int a = pw_act(i), iy = y + 6 + i * 38, hv = i == pw_hov;
+        int a = pw_act(i), iy = y + QH + 6 + i * 38, hv = i == pw_hov;
         if (hv) {
             if (ESTILO == 0) {
                 rrect(x + 6, iy, w - 12, 36, 8, 0xffffff, 170);
@@ -1360,12 +1452,14 @@ static void pw_draw(void) {
 }
 static void bloquear(void);
 static int pw_click(void) {
+    if (qs_click())
+        return 1;
     int i = pw_item_at(mx, my);
     pw_mark();
     pw_open = 0;
     dirty = 1;
     if (i < 0) {
-        int tray = (my < BARH && mx > gw - 48) || w11_tray(mx, my);
+        int tray = (my < BARH && mx > gw - 130) || w11_tray(mx, my);
         return tray;
     }
     int a = pw_act(i);

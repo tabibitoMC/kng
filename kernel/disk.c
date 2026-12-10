@@ -727,12 +727,12 @@ int viru_install(void) {
         return -5;
     return 0;
 }
-void virufs_tick(void) {
+int virufs_tick(void) {
     if (!mounted || fs_gen() == saved_gen)
-        return;
+        return 0;
     uint32_t t = kticks();
     if ((int)(t - next_try) < 0)
-        return;
+        return 0;
     next_try = t + (last_size < (32u << 20) ? 500 : 18000);
-    (void)virufs_save();
+    return virufs_save() ? -1 : 1;
 }

@@ -133,6 +133,9 @@ int net_state(void) {
 #include "../../kernel/zip.c"
 #define HOSTNET 1
 #include "../../kernel/hda.c"
+#include "../../kernel/usb.c"
+#include "../../kernel/fat.c"
+#include "../../kernel/ntfs.c"
 #include "../../kernel/imagen.c"
 #undef HOSTNET
 

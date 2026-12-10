@@ -61,6 +61,9 @@ entrada(){ # titulo kernel modulos video
     entrada "Virú OS - 64 bits con Debian (grafico)" viru-kernel64.elf "$DEB" "$VIDEO"
     entrada "Virú OS - 64 bits con Debian (modo texto)" viru-kernel64-text.elf "$DEB" "$TEXTO"
   fi
+  if [ "$DEBIAN" = 1 ]; then
+    entrada "Virú OS - 64 bits con Debian (sin driver USB, si el teclado no responde)" "viru-kernel64.elf nousb" "$DEB" "$VIDEO"
+  fi
   entrada "Virú OS - 64 bits (grafico)" viru-kernel64.elf "$R64" "$VIDEO"
   entrada "Virú OS - 32 bits (grafico)" viru-kernel.elf "" "$VIDEO"
   entrada "Virú OS - 64 bits (modo texto)" viru-kernel64-text.elf "$R64" "$TEXTO"

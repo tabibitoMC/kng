@@ -7,6 +7,7 @@ void gfx_set_bpp(int bpp);
 #include "gui.h"
 #include "net.h"
 #include "hda.h"
+#include "usb.h"
 #include "fs.h"
 #include "disk.h"
 
@@ -360,6 +361,30 @@ static int mouse_pop(struct mev *e) {
     e->b = mq[mq_t].b;
     mq_t = (mq_t + 1) % 64;
     return 1;
+}
+static void usb_key_in(uint8_t sc) {
+    unsigned long fl;
+    __asm__ volatile("pushfq; popq %0; cli" : "=r"(fl));
+    rk_push(sc);
+    int c = kbd_feed(sc);
+    if (c)
+        kb_push((unsigned short)c);
+    if (fl & 0x200)
+        __asm__ volatile("sti");
+}
+static void usb_mouse_in(int dx, int dy, int b, int wheel) {
+    (void)wheel;
+    unsigned long fl;
+    __asm__ volatile("pushfq; popq %0; cli" : "=r"(fl));
+    int nx = (mq_h + 1) % 64;
+    if (nx != mq_t) {
+        mq[mq_h].dx = dx;
+        mq[mq_h].dy = dy;
+        mq[mq_h].b = b;
+        mq_h = nx;
+    }
+    if (fl & 0x200)
+        __asm__ volatile("sti");
 }
 static void kbc_wait_w(void) {
     int t = 100000;
@@ -1348,6 +1373,7 @@ int krtc(int *h, int *m) {
 static void idle64(void) {
     net_poll();
     hda_poll();
+    usb_poll();
     if (gui_mode)
         gui_frame();
 }
@@ -1418,6 +1444,14 @@ void kmain64(uint32_t magic, struct mb_info *mi) {
         kprintf("[ok] sonido: %s\n", hda_desc());
     else
         kprintf("[i] %s\n", hda_desc());
+    usb_key_hook = usb_key_in;
+    usb_mouse_hook = usb_mouse_in;
+    if ((mi->flags & 4) && mi->cmdline && cmd_has((const char *)(uintptr_t)mi->cmdline, "nousb"))
+        kprintf("[i] USB desactivado (nousb)\n");
+    else if (usb_init() == 0)
+        kprintf("[ok] %s\n", usb_desc());
+    else
+        kprintf("[i] %s\n", usb_desc());
     if (fb_ok) {
         kprintf("[ok] framebuffer %ux%u 32 bpp en 0x%x. Iniciando escritorio...\n", fb_w, fb_h, fb_addr);
         fb_wc(fb_addr, fb_pitch * fb_h);
@@ -1445,6 +1479,7 @@ void kmain64(uint32_t magic, struct mb_info *mi) {
                     gui_mouse_event(e.dx, e.dy, e.b);
                 net_poll();
                 hda_poll();
+                usb_poll();
                 proc_pump();
                 gui_frame();
                 if (!proc_has_ready())
@@ -1465,6 +1500,7 @@ void kmain64(uint32_t magic, struct mb_info *mi) {
         if (c < 0) {
             net_poll();
             hda_poll();
+            usb_poll();
             proc_pump();
             __asm__ volatile("sti;hlt");
             continue;
