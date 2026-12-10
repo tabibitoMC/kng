@@ -171,6 +171,8 @@ static uint32_t *bmp_decode(const uint8_t *d, int n, int *ow, int *oh) {
     *oh = h;
     return px;
 }
+#include "imagen_jpg.inc"
+
 uint32_t *img_decode(const uint8_t *d, int n, int *w, int *h, uint32_t fondo) {
     if (!d || n < 8)
         return 0;
@@ -178,6 +180,13 @@ uint32_t *img_decode(const uint8_t *d, int n, int *w, int *h, uint32_t fondo) {
         return png_decode(d, n, w, h, fondo);
     if (d[0] == 'B' && d[1] == 'M')
         return bmp_decode(d, n, w, h);
+    if (d[0] == 0xff && d[1] == 0xd8)
+        return jpg_decode(d, n, w, h);
+    if (d[0] == 'G' && d[1] == 'I' && d[2] == 'F') {
+        uint32_t *f[1];
+        uint16_t dl[1];
+        return img_gif_frames(d, n, w, h, f, dl, 1) == 1 ? f[0] : 0;
+    }
     return 0;
 }
 

@@ -381,6 +381,52 @@ int main(void) {
     }
     shot("08_ajustes_cambio");
     closeall();
+    {
+        FsNode *d = fs_resolve(fs_root(), "/Imagenes");
+        if (!d)
+            d = fs_mkdir(fs_root(), "Imagenes");
+        FsNode *fd = fs_mkdir(d, "Fondos");
+        const char *nm[5] = {"amanecer.jpg", "dia.jpg", "atardecer.jpg", "noche.jpg", 0};
+        for (int i = 0; i < 4; i++) {
+            char p[128];
+            snprintf(p, sizeof p, "assets/fondos/%s", nm[i]);
+            FILE *f = fopen(p, "rb");
+            if (!f)
+                continue;
+            static char b[1 << 20];
+            int n = (int)fread(b, 1, sizeof b, f);
+            fclose(f);
+            fs_create(fd, nm[i], b, n);
+        }
+        dock(7);
+        Win *st = &wins[win_top()];
+        click(st->x + 1 + SBW + 20 + 40, st->y + TB + SOY + 176 + 25);
+        shot("08b_ajustes_fondos");
+        closeall();
+        shot("08c_fondo_dinamico");
+        dock(7);
+        st = &wins[win_top()];
+        click(st->x + 1 + SBW + 20 + 4 * 96 + 40, st->y + TB + SOY + 176 + 25);
+        closeall();
+        shot("08d_fondo_noche");
+        FILE *g = fopen(getenv("GIFTEST") ? getenv("GIFTEST") : "/nonexistent", "rb");
+        if (g) {
+            static char b[1 << 20];
+            int n = (int)fread(b, 1, sizeof b, g);
+            fclose(g);
+            FsNode *gf = fs_create(d, "anim.gif", b, n);
+            fondo_imagen(gf);
+            T += 200;
+            shot("08e_gif_a");
+            for (int k = 0; k < 5; k++) {
+                T += 9;
+                gui_frame();
+            }
+            shot("08f_gif_b");
+        }
+        wall_i = 3;
+        build_wall();
+    }
 
     dock(1);
     {
@@ -660,7 +706,7 @@ int main(void) {
         dock(7);
         {
             Win *st = &wins[win_top()];
-            click(st->x + 1 + SBW + 170 + 60, st->y + TB + SOY + 322 + 13);
+            click(st->x + 1 + SBW + 170 + 60, st->y + TB + SOY + 392 + 13);
             if (kbd_layout() != KBD_LATAM) {
                 puts("FALLO boton teclado");
                 return 1;
@@ -902,7 +948,7 @@ int main(void) {
             {
                 Win *st = &wins[win_top()];
                 click(st->x + 1 + 80, st->y + TB + SY0 + 15);
-                click(st->x + 1 + SBW + 20 + l * 186 + 10, st->y + TB + SOY + 408 + 10);
+                click(st->x + 1 + SBW + 20 + l * 186 + 10, st->y + TB + SOY + 478 + 10);
             }
             if (idioma != l) {
                 puts("FALLO elegir idioma");

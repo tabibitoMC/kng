@@ -346,21 +346,34 @@ static uint32_t *get_thumb(int i) {
     return thumb[i];
 }
 #define WALL_IMG 9
+#define WALL_DYN 8
+#define WALL_FOTO 10
+#define NFOTOS 4
 static uint32_t *wimg;
+static int foto_k = -1;
 static void wall_from_img(void);
 static int fondo_cargar(FsNode *f);
+static int fondo_foto_prep(void);
+static void fondo_tick(uint32_t t);
+static void fondo_cfg_set(int v);
+static void fondos_fila(int x0, int y0);
+static int fondos_click(int lx, int ly);
 static uint32_t *wblur;
 static int wblur_ok;
 static void wblur_build(void);
 static void build_wall(void) {
-    if (wall_i == WALL_IMG && wimg)
+    if (fondo_foto_prep())
         wall_from_img();
     else {
-        if (wall_i >= NFONDOS)
-            wall_i = TM->fondo;
+        int v = wall_i;
+        if (v >= NFONDOS) {
+            v = TM->fondo;
+            if (wall_i == WALL_IMG)
+                wall_i = v;
+        }
         for (int y = 0; y < gh; y++)
             for (int x = 0; x < gw; x++)
-                wall[y * gw + x] = wall_px(wall_i, x, y, gw, gh);
+                wall[y * gw + x] = wall_px(v, x, y, gw, gh);
         uint32_t *save = bb;
         bb = wall;
         clip_reset();
@@ -964,7 +977,7 @@ static Win *open_app(int type) {
             break;
         case A_SETTINGS:
             w->w = SBW + 622;
-            w->h = 560;
+            w->h = 630;
             set_title(w, "Ajustes");
             break;
         case A_VIEWER:
@@ -4089,25 +4102,26 @@ static void draw_window_(int wi, int focused) {
                                     px_blend(tx2 + xx, ty + yy, th[(yy * THH / 50) * THW + xx * THW / 80], 255);
                     }
                 }
-                text_bold(cx + 20, oy + 192, "Hora", C_TXT);
-                button(cx + 20, oy + 218, 28, 24, "-", 0);
-                button(cx + 56, oy + 218, 28, 24, "+", 0);
+                fondos_fila(cx + 20, oy + 176);
+                text_bold(cx + 20, oy + 262, "Hora", C_TXT);
+                button(cx + 20, oy + 288, 28, 24, "-", 0);
+                button(cx + 56, oy + 288, 28, 24, "+", 0);
                 {
                     char b[40] = "Zona horaria: UTC";
                     if (tz >= 0)
                         cat(b, 40, "+");
                     cat_int(b, 40, tz);
-                    text(cx + 98, oy + 222, b, C_TXT);
+                    text(cx + 98, oy + 292, b, C_TXT);
                 }
-                button(cx + 20, oy + 252, 190, 24, show24 ? "Reloj de 24 horas: si" : "Reloj de 24 horas: no", 0);
-                text_bold(cx + 20, oy + 296, "Teclado", C_TXT);
+                button(cx + 20, oy + 322, 190, 24, show24 ? "Reloj de 24 horas: si" : "Reloj de 24 horas: no", 0);
+                text_bold(cx + 20, oy + 366, "Teclado", C_TXT);
                 for (int i = 0; i < 3; i++)
-                    button(cx + 20 + i * 150, oy + 322, 140, 26, kbd_layout_name(i), kbd_layout() == i);
-                text(cx + 20, oy + 354, "Tambien: escribe  teclado latam | es | us  en la terminal", C_DIM);
-                text_bold(cx + 20, oy + 384, "Idioma", C_TXT);
-                text(cx + 90, oy + 384, "(quechua: traduccion aproximada)", C_DIM);
+                    button(cx + 20 + i * 150, oy + 392, 140, 26, kbd_layout_name(i), kbd_layout() == i);
+                text(cx + 20, oy + 424, "Tambien: escribe  teclado latam | es | us  en la terminal", C_DIM);
+                text_bold(cx + 20, oy + 454, "Idioma", C_TXT);
+                text(cx + 90, oy + 454, "(quechua: traduccion aproximada)", C_DIM);
                 for (int i = 0; i < NIDIOMAS; i++)
-                    button(cx + 20 + i * 186, oy + 408, 176, 26, IDIOMA_N[i], idioma == i);
+                    button(cx + 20 + i * 186, oy + 478, 176, 26, IDIOMA_N[i], idioma == i);
             } else if (set_tab == 1) {
                 char b[80] = "";
                 cat(b, 80, "Resolucion actual: ");
@@ -5012,6 +5026,7 @@ void gui_frame(void) {
         uint32_t t0 = kticks();
         toast_tick(t0);
         usb_tick(t0);
+        fondo_tick(t0);
         if (fl_t)
             dirty = 1;
         if (sm_open && sm_ql) {
@@ -5368,27 +5383,29 @@ static void settings_click(int lx, int ly, int cw, int ch) {
                 dirty = 1;
                 return;
             }
-        if (in_rect(lx, y, 20, 218, 28, 24)) {
+        if (fondos_click(lx - 20, y - 176))
+            return;
+        if (in_rect(lx, y, 20, 288, 28, 24)) {
             if (tz > -12)
                 tz--;
             tz_save();
-        } else if (in_rect(lx, y, 56, 218, 28, 24)) {
+        } else if (in_rect(lx, y, 56, 288, 28, 24)) {
             if (tz < 14)
                 tz++;
             tz_save();
-        } else if (in_rect(lx, y, 20, 252, 190, 24)) {
+        } else if (in_rect(lx, y, 20, 322, 190, 24)) {
             show24 = !show24;
             cfg_bool("h24", show24);
             dirty = 1;
-        } else if (in_rect(lx, y, 20, 322, 140, 26))
+        } else if (in_rect(lx, y, 20, 392, 140, 26))
             set_layout(KBD_US);
-        else if (in_rect(lx, y, 170, 322, 140, 26))
+        else if (in_rect(lx, y, 170, 392, 140, 26))
             set_layout(KBD_LATAM);
-        else if (in_rect(lx, y, 320, 322, 140, 26))
+        else if (in_rect(lx, y, 320, 392, 140, 26))
             set_layout(KBD_ES);
         else
             for (int i = 0; i < NIDIOMAS; i++)
-                if (in_rect(lx, y, 20 + i * 186, 408, 176, 26)) {
+                if (in_rect(lx, y, 20 + i * 186, 478, 176, 26)) {
                     char b[4] = {(char)('0' + i), 0};
                     idioma = i;
                     cfg_set("idioma", b);

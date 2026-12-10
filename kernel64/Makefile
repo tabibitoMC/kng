@@ -34,7 +34,7 @@ sock.o: sock.c sock.h $(K)/net.h $(K)/viru.h
 	$(CC) $(KFLAGS) -c $< -o $@
 kernel64.o: kernel64.c $(K)/viru.h $(K)/gui.h $(K)/net.h
 	$(CC) $(KFLAGS) -c $< -o $@
-%.o: $(K)/%.c $(K)/gui_estilo.inc $(K)/gui_xwin.inc $(K)/gui_extra.inc $(K)/idiomas.inc $(K)/iconos_temas.h $(K)/viru.h $(K)/gfx.h $(K)/gui.h $(K)/fs.h $(K)/html.h $(K)/net.h $(K)/hda.h $(K)/usb.h $(K)/fat.h $(K)/disk.h $(K)/kbd.h $(K)/net_pcnet_virtio.h
+%.o: $(K)/%.c $(K)/gui_estilo.inc $(K)/gui_xwin.inc $(K)/gui_extra.inc $(K)/idiomas.inc $(K)/imagen_jpg.inc $(K)/iconos_temas.h $(K)/viru.h $(K)/gfx.h $(K)/gui.h $(K)/fs.h $(K)/html.h $(K)/net.h $(K)/hda.h $(K)/usb.h $(K)/fat.h $(K)/disk.h $(K)/kbd.h $(K)/net_pcnet_virtio.h
 	$(CC) $(KFLAGS) -c $< -o $@
 run: viru-kernel64-text.elf
 	qemu-system-x86_64 -kernel viru-kernel64-text.elf -serial stdio -m 256M -netdev user,id=n0 -device e1000,netdev=n0

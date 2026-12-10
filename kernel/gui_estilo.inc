@@ -253,7 +253,8 @@ static void tema_aplicar(int t, int guardar) {
         cfg_set("tema", b);
         cfg_set("acento", "-1");
         b[0] = (char)('0' + wall_i);
-        cfg_set("fondo", b);
+        if (wall_i < NFONDOS)
+            cfg_set("fondo", b);
     }
 }
 static void ajustes_guardados(void) {
@@ -267,6 +268,10 @@ static void ajustes_guardados(void) {
     }
     if (cfg_get("fondo", v, sizeof v) && v[0] >= '0' && v[0] < '0' + NFONDOS)
         wall_i = v[0] - '0';
+    if (cfg_get("fondo", v, sizeof v) && v[0] == '8')
+        wall_i = WALL_DYN;
+    if (cfg_get("fondo", v, sizeof v) && v[0] >= 'A' && v[0] < 'A' + NFOTOS)
+        wall_i = WALL_FOTO + v[0] - 'A';
     if (cfg_get("fondo", v, sizeof v) && v[0] == '9') {
         char p[160];
         if (cfg_get("fondo_img", p, sizeof p) && !fondo_cargar(fs_resolve(fs_root(), p)))

@@ -1406,6 +1406,16 @@ void kmain64(uint32_t magic, struct mb_info *mi) {
         if ((mi->flags & (1u << 3)) && mi->mods_n) {
             uint32_t n = mi->mods_n > 16 ? 16 : mi->mods_n;
             memcpy(mods_copy, (void *)(uintptr_t)mi->mods_addr, n * 16u);
+            for (uint32_t i = 0; i < n; i++) {
+                static char mcmd[16][48];
+                const char *c = (const char *)(uintptr_t)mods_copy[i].c;
+                int k = 0;
+                if (c)
+                    for (; c[k] && k < 47; k++)
+                        mcmd[i][k] = c[k];
+                mcmd[i][k] = 0;
+                mods_copy[i].c = (uint32_t)(uintptr_t)mcmd[i];
+            }
             mbi_copy.mods_n = n;
             mbi_copy.mods_addr = (uint32_t)(uintptr_t)mods_copy;
         }

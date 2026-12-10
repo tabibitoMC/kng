@@ -3022,13 +3022,57 @@ static int hl_fill(u32 ino, u32 dev, const char *data, int fsz) {
     hl_n -= k;
     return k;
 }
+static int mod_fondos(u32 c) {
+    const char *s = (const char *)(uintptr_t)c;
+    if (!c)
+        return 0;
+    for (; *s; s++)
+        if (s[0] == 'f' && s[1] == 'o' && s[2] == 'n' && s[3] == 'd' && s[4] == 'o' && s[5] == 's')
+            return 1;
+    return 0;
+}
+static void fondos_cpio(const u8 *p, const u8 *end) {
+    while (p + 110 <= end && p[0] == '0' && p[1] == '7' && p[2] == '0' && p[3] == '7' && p[4] == '0' && p[5] == '1') {
+        u32 mode = hex8(p + 14), fsz = hex8(p + 54), nsz = hex8(p + 94);
+        const char *name = (const char *)p + 110;
+        const u8 *data = (const u8 *)(((uintptr_t)p + 110 + nsz + 3) & ~3ull);
+        p = (const u8 *)(((uintptr_t)data + fsz + 3) & ~3ull);
+        if (!k_strcmp(name, "TRAILER!!!"))
+            break;
+        if ((mode & 0170000) == 0040000) {
+            mkpath(name, 0, 0);
+            continue;
+        }
+        if ((mode & 0170000) != 0100000)
+            continue;
+        const char *leaf = 0;
+        FsNode *d = mkpath(name, 1, &leaf);
+        if (!d || !leaf || k_strlen(leaf) >= FS_NAME || fs_find(d, leaf))
+            continue;
+        FsNode *f = fs_create(d, leaf, "", 0);
+        if (f) {
+            f->sys = 1;
+            fs_adopt(f, (const char *)data, (int)fsz);
+        }
+    }
+}
 void rootfs_load(u32 mods_n, u32 mods_addr) {
     struct mod {
         u32 s, e, c, pad;
     } *m = (struct mod *)(uintptr_t)mods_addr;
-    int files = 0, links = 0, hard = 0;
+    int files = 0, links = 0, hard = 0, real = 0;
     u64 bytes = 0;
     for (u32 i = 0; i < mods_n; i++) {
+        if (mod_fondos(m[i].c))
+            fondos_cpio((const u8 *)(uintptr_t)m[i].s, (const u8 *)(uintptr_t)m[i].e);
+        else
+            real++;
+    }
+    if (!real)
+        return;
+    for (u32 i = 0; i < mods_n; i++) {
+        if (mod_fondos(m[i].c))
+            continue;
         const u8 *p = (const u8 *)(uintptr_t)m[i].s, *end = (const u8 *)(uintptr_t)m[i].e;
         while (p + 110 <= end && p[0] == '0' && p[1] == '7' && p[2] == '0' && p[3] == '7' && p[4] == '0' && p[5] == '1') {
             u32 mode = hex8(p + 14), fsz = hex8(p + 54), nsz = hex8(p + 94), nlink = hex8(p + 38), ino = hex8(p + 6), dev = hex8(p + 62) * 4096u + hex8(p + 70);

@@ -14,6 +14,9 @@ make -C kernel      # kernel de 32 bits
 make -C kernel64    # kernel de 64 bits
 rm -rf build/iso && mkdir -p build/iso/boot/grub out
 cp kernel/viru-kernel.elf kernel/viru-kernel-text.elf kernel64/viru-kernel64.elf kernel64/viru-kernel64-text.elf build/iso/boot/
+# Fondos de pantalla (fotos JPG): modulo aparte que el escritorio de 64 bits pone en /Imagenes/Fondos
+rm -rf build/fondos && mkdir -p build/fondos/Imagenes/Fondos && cp assets/fondos/*.jpg assets/fondos/CREDITOS.txt build/fondos/Imagenes/Fondos/
+( cd build/fondos && find Imagenes | cpio -o -H newc --quiet > ../iso/boot/fondos.cpio )
 # rootfs (programas Linux + enlazador dinamico + libc del PC) como modulo de arranque; solo lo usa el kernel de 64 bits
 if python3 tools/mkrootfs.py build/iso/boot/rootfs.cpio; then ROOTFS=1; else ROOTFS=0; echo "[aviso] sin rootfs (falta libc estatica: sudo apt install libc6-dev). El ISO igual arranca, sin programas Linux."; fi
 # Debian real (opcional): se usa si ya existe build/debian.cpio.gz, o si se pide con  VIRU_DEBIAN=1 bash tools/build-iso.sh
@@ -42,9 +45,12 @@ python3 tools/check-mb.py build/iso/boot/*.elf
 LISTA=1920x1080x32,1600x900x32,1366x768x32,1280x1024x32,1280x720x32,1024x768x32,800x600x32,1920x1080x24,1366x768x24,1280x1024x24,1024x768x24,800x600x24
 VIDEO='if [ -n "$viru_res" ]; then set gfxpayload=$viru_res; elif [ "$viru_gfx" = 1 ]; then set gfxpayload=keep; elif [ "$grub_platform" = efi ]; then set gfxpayload=keep; else set gfxpayload='$LISTA'; fi'
 TEXTO='set gfxpayload=text'
-R64=""; [ "$ROOTFS" = 1 ] && R64="    module /boot/rootfs.cpio"
+FON="    module /boot/fondos.cpio fondos"
+R64="$FON"; [ "$ROOTFS" = 1 ] && R64="    module /boot/rootfs.cpio
+$FON"
 DEB="    module /boot/debian.cpio.gz
-    module /boot/viru-extra.cpio"
+    module /boot/viru-extra.cpio
+$FON"
 entrada(){ # titulo kernel modulos video
   printf 'menuentry "%s" {\n    %s\n    multiboot /boot/%s\n%s\n    boot\n}\n' "$1" "$4" "$2" "$3"; }
 {
@@ -85,6 +91,7 @@ e=("menuentry \"INSTALAR Virú OS en el disco duro de esta PC\" {\n"
    "    echo \"Cargando el instalador (puede tardar 1 o 2 minutos)...\"\n"
    "    multiboot /boot/viru-kernel64.elf instalador\n"
    + ("    module /boot/debian.cpio.gz\n    module /boot/viru-extra.cpio\n" if os.environ.get("DEBIAN")=="1" else "") +
+   "    module /boot/fondos.cpio fondos\n" +
    "    module /boot/disco.img.gz\n"
    "    boot\n}\n")
 i=s.index("menuentry"); s=s[:i]+e+s[i:]

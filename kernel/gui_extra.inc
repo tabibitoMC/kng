@@ -183,16 +183,47 @@ static void wall_from_img(void) {
         }
     }
 }
+#define GIFMAX 160
+static uint32_t *gfr[GIFMAX];
+static uint16_t gdl[GIFMAX];
+static int gn, gk;
+static uint32_t gnext;
+static void wimg_free(void) {
+    if (gn) {
+        for (int i = 0; i < gn; i++)
+            kfree(gfr[i]);
+        gn = gk = 0;
+    } else if (wimg)
+        kfree(wimg);
+    wimg = 0;
+}
 static int fondo_cargar(FsNode *f) {
     if (!f || f->dir || !f->data)
         return -1;
     int w, h;
-    uint32_t *p = img_decode((const uint8_t *)f->data, f->size, &w, &h, 0x000000);
-    if (!p)
-        return -1;
-    if (wimg)
-        kfree(wimg);
-    wimg = p;
+    const uint8_t *d = (const uint8_t *)f->data;
+    if (f->size > 6 && d[0] == 'G' && d[1] == 'I' && d[2] == 'F') {
+        static uint32_t *tf[GIFMAX];
+        static uint16_t td[GIFMAX];
+        int n = img_gif_frames(d, f->size, &w, &h, tf, td, GIFMAX);
+        if (n <= 0)
+            return -1;
+        wimg_free();
+        for (int i = 0; i < n; i++) {
+            gfr[i] = tf[i];
+            gdl[i] = td[i];
+        }
+        gn = n > 1 ? n : 0;
+        gk = 0;
+        gnext = 0;
+        wimg = tf[0];
+    } else {
+        uint32_t *p = img_decode(d, f->size, &w, &h, 0x000000);
+        if (!p)
+            return -1;
+        wimg_free();
+        wimg = p;
+    }
     wiw = w;
     wih = h;
     return 0;
@@ -207,13 +238,147 @@ static void fondo_imagen(FsNode *f) {
     cfg_set("fondo_img", p);
     cfg_set("fondo", "9");
     wall_i = WALL_IMG;
+    foto_k = -1;
     build_wall();
     dirty = 1;
-    toast("Fondo de pantalla cambiado", 0);
+    toast(gn ? "Fondo animado puesto" : "Fondo de pantalla cambiado", 0);
+}
+
+static const char *FOTO_F[NFOTOS] = {"amanecer.jpg", "dia.jpg", "atardecer.jpg", "noche.jpg"};
+static const char *FOTO_N[NFOTOS] = {"Amanecer", "Dia", "Atardecer", "Noche"};
+static uint8_t foto_mal[NFOTOS];
+static uint32_t *fthumb[NFOTOS];
+static FsNode *foto_nodo(int k) {
+    char p[64] = "/Imagenes/Fondos/";
+    cat(p, sizeof p, FOTO_F[k]);
+    return fs_resolve(fs_root(), p);
+}
+static int foto_ctx(void) {
+    int h = clk_h < 0 ? 12 : clk_h;
+    return h >= 5 && h < 10 ? 0 : h >= 10 && h < 17 ? 1 : h >= 17 && h < 20 ? 2 : 3;
+}
+static int foto_quiere(void) {
+    if (wall_i == WALL_DYN)
+        return foto_ctx();
+    if (wall_i >= WALL_FOTO && wall_i < WALL_FOTO + NFOTOS)
+        return wall_i - WALL_FOTO;
+    return -1;
+}
+static int fondo_foto_prep(void) {
+    int k = foto_quiere();
+    if (k < 0)
+        return wall_i == WALL_IMG && wimg;
+    if (foto_k == k && wimg)
+        return 1;
+    if (foto_mal[k])
+        return 0;
+    FsNode *f = foto_nodo(k);
+    if (!f)
+        return 0;
+    if (fondo_cargar(f)) {
+        foto_mal[k] = 1;
+        return 0;
+    }
+    foto_k = k;
+    return 1;
+}
+static void fondo_tick(uint32_t t) {
+    static uint32_t chk;
+    int k = foto_quiere();
+    if (k >= 0 && k != foto_k && t >= chk) {
+        chk = t + 100;
+        if (!foto_mal[k] && foto_nodo(k)) {
+            build_wall();
+            dirty = 1;
+        }
+    }
+    if (gn > 1 && wall_i == WALL_IMG && !bloqueado && t >= gnext) {
+        int top = win_top();
+        if (top >= 0 && wins[top].maxed) {
+            gnext = t + 20;
+            return;
+        }
+        gk = (gk + 1) % gn;
+        wimg = gfr[gk];
+        gnext = t + (gdl[gk] < 7 ? 7 : gdl[gk]);
+        wall_from_img();
+        dirty = 1;
+    }
+}
+static void fondo_cfg_set(int v) {
+    char b[4] = {(char)(v == WALL_DYN ? '8' : 'A' + (v - WALL_FOTO)), 0};
+    cfg_set("fondo", b);
+}
+static uint32_t *foto_thumb(int k) {
+    if (fthumb[k] || foto_mal[k])
+        return fthumb[k];
+    FsNode *f = foto_nodo(k);
+    if (!f || !f->data)
+        return 0;
+    int w, h;
+    uint32_t *p = img_decode((const uint8_t *)f->data, f->size, &w, &h, 0);
+    if (!p) {
+        foto_mal[k] = 1;
+        return 0;
+    }
+    fthumb[k] = kmalloc(THW * THH * 4);
+    if (fthumb[k])
+        for (int y = 0; y < THH; y++)
+            for (int x = 0; x < THW; x++)
+                fthumb[k][y * THW + x] = p[(y * h / THH) * w + x * w / THW];
+    kfree(p);
+    return fthumb[k];
+}
+static void fondos_fila(int x0, int y0) {
+    for (int i = 0; i < 6; i++) {
+        int tx = x0 + i * 96, ty = y0;
+        int sel = i == 0 ? wall_i == WALL_DYN : i < 5 ? wall_i == WALL_FOTO + i - 1 : wall_i == WALL_IMG;
+        if (sel)
+            rrect(tx - 3, ty - 3, 86, 56, 7, 0xffffff, 255);
+        rrect(tx, ty, 80, 50, 5, i == 5 ? TM->btn : 0x101820, 255);
+        if (i < 5) {
+            uint32_t *th = foto_thumb(i == 0 ? foto_ctx() : i - 1);
+            if (th)
+                for (int yy = 2; yy < 48; yy++)
+                    for (int xx = 2; xx < 78; xx++)
+                        px_blend(tx + xx, ty + yy, th[(yy * THH / 50) * THW + xx * THW / 80], 255);
+            fill(tx + 2, ty + 32, 76, 16, 0x000000, 140);
+            const char *nm = i == 0 ? "Dinamico" : FOTO_N[i - 1];
+            text(tx + 40 - text_w(nm) / 2, ty + 32, nm, 0xffffff);
+        } else {
+            text_bold(tx + 40 - text_w("+") / 2, ty + 8, "+", 0xffffff);
+            text(tx + 40 - text_w("Mi imagen") / 2, ty + 28, "Mi imagen", 0xffffff);
+        }
+    }
+    text(x0, y0 + 58, "Dinamico cambia solo con la hora. Mi imagen: PNG, JPG o GIF animado.", C_DIM);
+}
+static int fondos_click(int lx, int ly) {
+    for (int i = 0; i < 6; i++)
+        if (in_rect(lx, ly, i * 96, 0, 80, 50)) {
+            if (i == 5) {
+                FsNode *d = fs_resolve(fs_root(), "/Imagenes");
+                if (d)
+                    fm_open_dir(d, 1);
+                toast("Abre una imagen y pulsa Poner de fondo", 0);
+                return 1;
+            }
+            int v = i == 0 ? WALL_DYN : WALL_FOTO + i - 1;
+            int k = i == 0 ? foto_ctx() : i - 1;
+            if (foto_mal[k] || !foto_nodo(k)) {
+                toast("Ese fondo no esta en este sistema", 0);
+                return 1;
+            }
+            wall_i = v;
+            build_wall();
+            fondo_cfg_set(v);
+            dirty = 1;
+            return 1;
+        }
+    return 0;
 }
 
 static int img_ext(const FsNode *n) {
-    return ext_is(n, "png") || ext_is(n, "bmp");
+    return ext_is(n, "png") || ext_is(n, "bmp") || ext_is(n, "jpg") || ext_is(n, "jpeg") || ext_is(n, "gif");
 }
 static int viewer_load(Win *w, FsNode *n) {
     if (w->img) {
